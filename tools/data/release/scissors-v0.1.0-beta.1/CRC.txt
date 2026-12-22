@@ -1,0 +1,4 @@
+Scissors v0.1.0-beta.1
+firmware CRC (dev.py status / op 70): 195D6B95
+base: NUX MG-30 EN Gen2 V1.0.5 (sha256 f66bf97e02c575d726f08a9b65e02de1266517696cc2d01cb1413e72f4ff9a62)
+built-in default flags: 0x3db (ui, edit, home, theme, stomp2, exp, srmix, move9)

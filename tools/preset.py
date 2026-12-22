@@ -60,7 +60,8 @@ def field_of(off):
 
 
 def load_models():
-    p = os.path.join(os.path.dirname(__file__), '..', 'notes', 'model_ids.md')
+    import scissors_env as ENV
+    p = ENV.data('model_ids.md')
     cats, cur = {}, None
     for line in open(p, encoding='utf-8'):
         m = re.match(r'### (.+?) — catalog field', line)

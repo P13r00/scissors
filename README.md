@@ -89,12 +89,19 @@ The full tour, page by page and row by row, is in the **[user guide](docs/USER_G
 
 ## Editing from your computer: the Scissors editor
 
-Everything above works on the pedal itself. If you'd rather see a whole preset at once, plug the MG-30 into a Linux
-computer and open the **Scissors editor** — a full-screen editor that runs in the terminal:
+Everything above works on the pedal itself. If you'd rather see a whole preset at once, plug the MG-30 into your
+computer and open the **Scissors editor** — a full-screen editor that runs in the terminal.
+
+**Get it:** download the `scissors` file for your system from the [Releases](../../releases) page — one file, nothing
+to install. Then in a terminal (PowerShell on Windows, Terminal on macOS):
 
 ```
-python3 tools/mg30tui.py
+scissors            # Linux/macOS: ./scissors-linux-x86_64 or ./scissors-macos-arm64 (chmod +x first)
+                    # Windows:     .\scissors-windows-x86_64.exe
 ```
+
+The first time, it reads all your presets from the pedal (about a minute) and keeps a backup in a `Scissors` folder in
+your home directory. From the repository you can also run it as `python3 tools/mg30tui.py`.
 
 ```
  mg30tui  DRY-RUN   2B PeteT Plexi Lead  tail VALID   unsent: -
@@ -139,7 +146,8 @@ Keys, safety rules and details: **[editor guide](docs/CLI.md#the-terminal-editor
 
 ### Typed commands (advanced)
 
-The same things are available as single commands — handy for scripts or setting up many presets at once.
+The same things are available as single commands — handy for scripts or setting up many presets at once
+(`scissors ed …` with the downloaded program, or `python3 tools/mg30ed.py …` from the repository).
 Nothing is sent unless you add `--live`:
 
 ```
@@ -158,12 +166,15 @@ Presets are numbered 0–127 (1A = 0, 2B = 5) and scenes 0–2. All commands: **
 No programming tools needed — three steps:
 
 1. **Get NUX's official firmware** (MG-30 **EN Gen2 V1.0.5**) from the NUX website and unzip it.
-2. **Make the Scissors file:** open [`release/scissors-v0.1.0-beta.1/scissors-patcher.html`](release/scissors-v0.1.0-beta.1/scissors-patcher.html)
-   in your browser (download it and double-click — it works offline) and drop NUX's `.bin` on it. It checks the file,
-   builds the Scissors firmware and checks that too. Nothing is uploaded.
+2. **Make the Scissors file:** download `scissors-patcher.html` from the [Releases](../../releases) page, double-click
+   it (it opens in your browser and works offline) and drop NUX's `.bin` on it. It checks the file, builds the
+   Scissors firmware and checks that too. Nothing is uploaded. (Or: `scissors patch MG-30_EN_GEN2_V1.0.5.bin`.)
 3. **Flash it** like a normal update: with NUX's own *Device Updater* on Windows or macOS, or `tools/mg30_flash.py` on
    Linux. The **[install guide](docs/INSTALL.md)** walks you through it, including the backup first and how to go
    back to the official firmware.
+
+> The ready-made `scissors` program is tested on Linux with a real MG-30. The Windows and macOS builds are made the
+> same way but **not yet tested with a pedal** — feedback welcome.
 
 Then the **[user guide](docs/USER_GUIDE.md)** explains every feature. (Developers who want to build the firmware from
 source: [build guide](docs/BUILD.md).)

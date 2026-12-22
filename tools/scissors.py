@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Scissors — tools for the NUX MG-30 Gen2 custom firmware (one program, all systems).
+
+  scissors                      open the Scissors editor (full-screen; same as: scissors tui)
+  scissors patch OFFICIAL.bin   make the Scissors firmware from NUX's official update file
+  scissors flash FILE.bin       flash a firmware file (Linux; on Windows/macOS use NUX's Device Updater)
+  scissors bootpic [PICTURE]    boot picture: Scissors logo or your own picture (add --live --yes to upload; --off = NUX logo)
+  scissors backup               read all presets from the MG-30 into a backup file
+  scissors status               is the MG-30 connected, which Scissors features are on
+  scissors ed ...               the command-line editor (all mg30ed commands; see docs/CLI.md)
+  scissors version
+
+Files (backups, logs) go to ~/Scissors (set SCISSORS_HOME to change). Nothing is sent to the pedal without --live
+(the editor starts in dry-run: press l and type live)."""
+import sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+VERSION = '0.1.0-beta.1'
+
+
+def run(module, argv):
+    import importlib
+    sys.argv = [module + '.py'] + list(argv)
+    m = importlib.import_module(module)
+    return m.main(*([argv] if module == 'bootpic' else []))
+
+
+def main():
+    a = sys.argv[1:]
+    cmd = a[0] if a and not a[0].startswith('-') else 'tui'
+    rest = a[1:] if a and not a[0].startswith('-') else a
+    if cmd in ('-h', '--help', 'help') or '--help' in a[:1]: print(__doc__); return
+    if cmd == 'version': print('scissors', VERSION); return
+    if cmd == 'tui': return run('mg30tui', rest)
+    if cmd == 'patch':
+        if not rest: sys.exit('usage: scissors patch MG-30_EN_GEN2_V1.0.5.bin   (the official file from NUX)')
+        return run('scissors_patch', rest)
+    if cmd == 'flash':
+        if not sys.platform.startswith('linux'):
+            sys.exit('On Windows and macOS flash the Scissors .bin with NUX\'s own Device Updater (it accepts the file like an\n'
+                     'official update): put the MG-30 in update mode (hold UP + DOWN while switching on) and select the file.')
+        return run('mg30_flash', rest)
+    if cmd == 'bootpic': return run('bootpic', rest)
+    if cmd == 'ed': return run('mg30ed', rest)
+    if cmd == 'backup':
+        import mg30_backup as MB
+        out, miss = MB.full_backup(rest[0] if rest else None); print('backup ->', out, '| missing parts:', len(miss)); return
+    if cmd == 'status':
+        import mg30_port, scissors_env as ENV
+        p = mg30_port.describe()
+        print('MG-30:', 'connected (%s)' % p if p else 'not found (USB cable, switched on, not in update mode?)')
+        print('files:', ENV.USER)
+        if p: run('mg30ed', ['feat', '--live'])
+        return
+    sys.exit('unknown command %r\n\n%s' % (cmd, __doc__))
+
+
+if __name__ == '__main__':
+    main()

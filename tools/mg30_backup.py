@@ -79,6 +79,28 @@ def ir_requests(log1):
     return seq, sorted(set(slots))
 
 
+def full_backup(out=None, port=None):
+    """Read all 128 presets (+ IRs) from the unit -> .mg30patch (QuickTone format). Same two phases as dev.py backup,
+    in-process (works in the packaged program). -> (path, missing parts)."""
+    import time, mg30_sysex as SX, mg30_send as MS, scissors_env as ENV
+    d = ENV.ensure(os.path.join(ENV.WORK, 'backup_' + time.strftime('%Y%m%d_%H%M%S')))
+    l1, l2 = os.path.join(d, 'L1.jsonl'), os.path.join(d, 'L2.jsonl')
+    if not MS.send_messages(SX.dump_requests(), True, port, l1, label='backup 1/2 (presets)'): raise SystemExit('backup: unit stopped answering (phase 1)')
+    seq, slots = ir_requests(l1)
+    if seq and not MS.send_messages(seq, True, port, l2, label='backup 2/2 (user IRs %s)' % slots): raise SystemExit('backup: unit stopped answering (phase 2)')
+    recs, miss = assemble([l1] + ([l2] if seq else []))
+    out = out or os.path.join(ENV.ensure(ENV.BACKUPS), time.strftime('%Y%m%d_%H%M%S') + '_backup.mg30patch')
+    open(out, 'wb').write(b''.join(recs))
+    try:                                         # Scissors data per preset (extension tails) -> <name>.tails.bin (editor + restore)
+        import mg30ed as E
+        rx = E.replies(E.send(E.backup_msgs(), 'backup_tails', True, port), 1)
+        img = E.backup_image(rx)
+        if rx: open(out[:-len('.mg30patch')] + '.tails.bin', 'wb').write(img)
+    except SystemExit:
+        pass                                     # stock firmware: no tails to read
+    return out, miss
+
+
 def main():
     a = sys.argv[1:]
     if not a or a[0] == 'selftest':
@@ -95,6 +117,9 @@ def main():
     elif a[0] == 'ir-requests':
         seq, slots = ir_requests(a[1]); open(a[2], 'wb').write(b''.join(seq))
         print(len(seq), 'requests for IR slots', slots, '->', a[2], '(NOT sent)')
+    elif a[0] == 'full':
+        out, miss = full_backup(a[1] if len(a) > 1 else None)
+        print('backup ->', out, '| missing parts:', len(miss))
     elif a[0] == 'assemble':
         recs, miss = assemble(a[2:]); open(a[1], 'wb').write(b''.join(recs))
         print('wrote 128 records ->', a[1], '| missing:', miss[:10], '...' if len(miss) > 10 else '')

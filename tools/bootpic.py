@@ -16,7 +16,8 @@ import sys, os, struct, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mg30_sysex as SX
 W, H, NB = 800, 480, 800 * 480 * 2
-DEFAULT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'assets', 'bootlogo', 'bootlogo-800x480-dark.png')
+import scissors_env as ENV
+DEFAULT = ENV.data('bootlogo-800x480-dark.png')
 CHUNK = 128
 
 def convert(path, mode='fit'):
@@ -51,8 +52,8 @@ def chunk_msgs(raw):
 def settings_read_msg(): return SX.msg(0x14, 0)
 def settings_write_msg(g): assert len(g) == 26; return SX.msg(0x14, 1, SX.pack(g))
 
-def main():
-    a = sys.argv[1:]; live = '--live' in a and '--yes' in a
+def main(argv=None):
+    a = sys.argv[1:] if argv is None else list(argv); live = '--live' in a and '--yes' in a
     off = '--off' in a
     args = [x for i, x in enumerate(a) if not x.startswith('--') and (i == 0 or a[i - 1] != '--out')]
     img = DEFAULT if off or not args else args[0]

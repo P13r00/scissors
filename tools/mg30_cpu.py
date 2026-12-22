@@ -12,31 +12,29 @@ import sys, os, time, json, select
 sys.path.insert(0, os.path.dirname(__file__))
 import mg30_sysex as SX
 from mg30_send import Rx, find_port
-OUT = '/home/user/mg30/work/m5/'
+import scissors_env as ENV
+OUT = os.path.join(ENV.WORK, 'm5') + os.sep
 TYPES = [('WAH', 0, 6), ('CMP', 1, 23), ('EFX', 2, 36), ('MOD', 6, 36), ('DLY', 7, 9), ('RVB', 8, 14)]  # name, block id = byte, count
 BNAME = {5: 'GATE', 0: 'WAH', 1: 'CMP', 2: 'EFX', 3: 'AMP', 9: 'IR', 4: 'EQ', 10: 'S/R', 6: 'MOD', 7: 'DLY', 8: 'RVB', 11: 'PATCH'}
 SLOTTYPE = {0: 'WAH', 1: 'CMP', 2: 'EFX', 6: 'MOD', 7: 'DLY', 8: 'RVB'}
 NAMES = {}
-for l in open('/home/user/mg30/work/fw_1.0.5/block_models.tsv'):
+for l in open(ENV.data('block_models.tsv')):
     p = l.rstrip('\n').split('\t'); NAMES[(p[0], int(p[2]))] = p[3]
 
 
 class Unit:
     def __init__(s):
-        port = find_port()
-        if not port: sys.exit('MG-30 not on USB')
-        s.fd = os.open(port, os.O_RDWR | os.O_NONBLOCK); s.rx = Rx()
+        import mg30_port
+        if not find_port(): sys.exit('MG-30 not on USB')
+        s.port = mg30_port.open_port(); s.rx = Rx()
         os.makedirs(OUT, exist_ok=True)
         s.log = open(OUT + 'midi_%s.jsonl' % time.strftime('%Y%m%d_%H%M%S'), 'a'); s.t0 = time.time()
 
     def _io(s, m, want, tmo=2.0):
-        os.write(s.fd, m); s.log.write(json.dumps({'t': round(time.time() - s.t0, 4), 'dir': 'out', 'msg': m.hex()}) + '\n')
+        s.port.write(m); s.log.write(json.dumps({'t': round(time.time() - s.t0, 4), 'dir': 'out', 'msg': m.hex()}) + '\n')
         end = time.time() + tmo
         while time.time() < end:
-            r, _, _ = select.select([s.fd], [], [], 0.02)
-            if r:
-                try: s.rx.feed(os.read(s.fd, 4096))
-                except BlockingIOError: pass
+            s.rx.feed(s.port.read(0.02))
             while s.rx.msgs:
                 x = s.rx.msgs.pop(0)
                 s.log.write(json.dumps({'t': round(time.time() - s.t0, 4), 'dir': 'in', 'msg': x.hex()}) + '\n')
@@ -62,7 +60,7 @@ class Unit:
         return d
 
     def pc(s, n):
-        os.write(s.fd, SX.pc(n)); time.sleep(0.8)
+        s.port.write(SX.pc(n)); time.sleep(0.8)
 
     def peek(s, a, n):
         d = s.m5a(0, 5, [a & 127, a >> 7 & 127, a >> 14 & 127, a >> 21 & 127, a >> 28, n])
@@ -170,7 +168,7 @@ def wah(u, inf, slot, orig, secs, stamp):
     rows = []
     try:
         for m in range(6):
-            os.write(u.fd, bytes([0xb0, 0, m])); time.sleep(0.7)     # CC 0 = WAH block byte: bit6 clear = on, model m
+            u.port.write(bytes([0xb0, 0, m])); time.sleep(0.7)     # CC 0 = WAH block byte: bit6 clear = on, model m
             lv = u.live(); ok = (lv[0] & 0x7f) == m
             recs, tot = window(u, secs); r = {x['id']: x for x in recs}.get(0)
             rows.append(dict(type='WAH', model=m, name=NAMES.get(('WAH', m), '?'), mean=r['mean'] - tot['cal'] if r else None,

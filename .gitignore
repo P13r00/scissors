@@ -19,3 +19,5 @@ __pycache__/
 *.pcapng
 tools/mg30_bridge
 /.claude/
+/dist/
+/build/

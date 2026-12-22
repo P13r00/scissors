@@ -13,7 +13,8 @@ Full image only (no partial update). DRY-RUN by default. The owner runs --live (
 BUILD = a work/fw_patched/<BUILD> dir with a passing regress (REGRESS_OK sha256 match), or 'official' = stock V1.0.5."""
 import sys, os, struct, hashlib, glob, time, signal, select, subprocess
 
-ROOT = '/home/user/mg30'
+import scissors_env as ENV
+ROOT = ENV.USER
 VID, PID = 0x9527, 0xC157
 OFFICIAL = ROOT + '/work/fw_1.0.5/NUX_MG30_Firmware_EN_Gen2_V1.0.5_Windows/MG-30_EN_GEN2_V1.0.5.bin'
 OFFICIAL_SHA = 'f66bf97e02c575d726f08a9b65e02de1266517696cc2d01cb1413e72f4ff9a62'
@@ -29,7 +30,7 @@ def die(msg): sys.exit('ABORT: ' + msg)
 def trusted_sums():
     """sha256 of every published release image: release/*/SHA256SUMS (next to this tool or in the repo) -> {name: sha}."""
     here = os.path.dirname(os.path.abspath(__file__)); out = {}
-    for base in (os.path.join(here, '..'), here, ROOT):
+    for base in (os.path.join(here, '..'), here, ROOT, ENV.DATA):
         for f in glob.glob(os.path.join(base, 'release', '*', 'SHA256SUMS')):
             for line in open(f):
                 if len(line.split()) == 2: out[line.split()[1]] = line.split()[0]

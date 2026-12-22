@@ -14,10 +14,10 @@ t0 = time.time(); r32(GP); rtt = time.time() - t0; print('peek rtt %.1f ms' % (r
 lat = []
 for i in range(N):
     sc = (i + 1) % 3; n0 = r32(GP + 20); t = time.time()
-    os.write(u.fd, SX.cc(80, sc))
+    u.port.write(SX.cc(80, sc))
     while time.time() - t < 3:
         if r32(GP + 20) != n0: break
     dt = time.time() - t; lat.append(dt); print('  scene %d: home paint seen after %.0f ms (n %d -> %d)' % (sc + 1, dt * 1e3, n0, r32(GP + 20)))
     time.sleep(0.6)
-os.write(u.fd, SX.cc(80, 0))
+u.port.write(SX.cc(80, 0))
 lat.sort(); print('latency send->paint done: min %.0f  median %.0f  max %.0f ms (resolution ~ peek rtt %.0f ms)' % (lat[0] * 1e3, lat[len(lat) // 2] * 1e3, lat[-1] * 1e3, rtt * 1e3))

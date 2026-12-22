@@ -1,0 +1,78 @@
+name: release
+# Builds the single-file `scissors` program for Linux, Windows and macOS and attaches it, together with the web
+# patcher, the firmware patch and the checksums, to the GitHub release of the pushed tag (v*).
+# No NUX firmware is ever built or attached here: users make the image from NUX's own file (patcher).
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest, macos-14, macos-13]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install build dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller pillow python-rtmidi
+          if [ "$RUNNER_OS" = "Windows" ]; then pip install windows-curses; fi
+      - name: Build
+        run: python tools/build_dist.py
+      - name: Smoke test (no device)
+        shell: bash
+        run: |
+          B=$(ls dist/scissors-*)
+          "$B" version
+          "$B" --help | head -3
+          "$B" bootpic --out preview.png | tail -1
+          SCISSORS_HOME="$RUNNER_TEMP/sh" "$B" ed feat ui,edit | head -1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scissors-${{ matrix.os }}
+          path: dist/*
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Collect release files
+        run: |
+          V=${GITHUB_REF_NAME#v}
+          R=release/scissors-v$V
+          mkdir -p out
+          cp dist/* out/
+          cp $R/scissors-patcher.html $R/*.scp $R/SHA256SUMS $R/CRC.txt out/
+          (cd out && sha256sum scissors-* > TOOLS_SHA256SUMS)
+          ls -la out
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
+          prerelease: ${{ contains(github.ref_name, 'beta') }}
+          body: |
+            **Scissors ${{ github.ref_name }}** — custom firmware for the NUX MG-30 Gen2 (EN, V1.0.5).
+
+            1. Download NUX's official MG-30 EN Gen2 V1.0.5 firmware.
+            2. Open `scissors-patcher.html` (works offline) and drop NUX's `.bin` on it — or run `scissors patch MG-30_EN_GEN2_V1.0.5.bin`.
+            3. Flash the result with NUX's Device Updater (Windows/macOS) or `scissors flash` (Linux). See docs/INSTALL.md.
+
+            `scissors-<os>` = the editor and tools in one file (`scissors` opens the editor; `scissors --help`).
+            Linux builds are tested on a real MG-30. **Windows and macOS builds are untested on hardware** in this beta.
+            No NUX firmware is included.

@@ -17,8 +17,9 @@ import mg30ed as E
 import mg30_sysex as SX
 import preset as PR
 
-ROOT = '/home/user/mg30/'
-BK = ROOT + 'backups/presets/'
+import scissors_env as ENV
+ROOT = ENV.USER + os.sep
+BK = ENV.BACKUPS + os.sep
 TL = 0x72                       # tail size (header 4 B + payload)
 SECTIONS = {'stomp': (0x00, 8), 'x1': (0x08, 24), 'x2': (0x20, 24), 'long': (0x38, 5), 'exp': (0x40, 24), 'srmix': (0x58, 1)}
 XS_CODE = {v[0]: k for k, v in E.XS_TYPES.items()}
@@ -193,10 +194,20 @@ def send(msgs, name, live, port=None):
     open(f, 'wb').write(b''.join(msgs))
     if not live: return f, [], 'DRY-RUN %d msgs' % len(msgs)
     log = f[:-4] + '.jsonl'
-    cmd = [sys.executable, os.path.dirname(os.path.abspath(__file__)) + '/mg30_send.py', f, '--live', '--log', log] + (['--port', port] if port else [])
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    out = quiet(lambda: __import__('mg30_send').send_messages(msgs, True, port, log, label=[os.path.basename(f)]))
     rx = [bytes.fromhex(j['msg']) for j in map(json.loads, open(log)) if j['dir'] == 'in'] if os.path.exists(log) else []
-    return f, rx, (r.stdout + r.stderr).strip().splitlines()[-1:] and (r.stdout + r.stderr).strip().splitlines()[-1] or 'rc %d' % r.returncode
+    return f, rx, out
+
+
+def quiet(fn):
+    """run fn with stdout/stderr captured (curses owns the terminal) -> last output line (or the error)."""
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf): fn()
+    except SystemExit as e:
+        if e.code not in (None, 0): buf.write('\n%s' % e.code)
+    lines = buf.getvalue().strip().splitlines()
+    return lines[-1] if lines else 'ok'
 
 
 def today_backup():
@@ -488,12 +499,17 @@ class UI:
         names = ','.join(f for f, b, _ in FEATS if self.flags & b) or 'none'
         if not self.live:
             return self.msg('DRY-RUN: would send feat %s%s (switch to LIVE with l)' % (names, ' --save' if save else ''), A_DIM)
-        if save:
-            r = subprocess.run([sys.executable, os.path.dirname(os.path.abspath(__file__)) + '/dev.py', 'feat', names, '--save'],
-                               capture_output=True, text=True)
-            out = (r.stdout + r.stderr).strip().splitlines(); self.msg(out[-1] if out else 'rc %d' % r.returncode, A_GRN if r.returncode == 0 else A_RED)
-            if r.returncode == 0: self.flags_known = True
-            return
+        if save:                                     # stored write (preset 127 tail): backup first, unsaved-edit check, COMMIT
+            if not self.backup(): return
+            try: err = E.commit_check([127])
+            except SystemExit as x: err = 'commit check failed: %s' % x
+            if err: return self.msg(err + ' -> save/reselect on the unit first', A_RED)
+            v = self.flags
+            msgs = [E.m5a(1, 10, [v & 127, v >> 7 & 127])] + E.write_tail(127, 0, 4 + 0x6b, bytes([v >> 7 & 127, ord('F'), v & 127])) + [E.m5a(1, 3, [127])]
+            f, rx, out = send(msgs, 'tui_featsave', True, self.port)
+            bad = [r for r in E.replies(rx, 2) + E.replies(rx, 3) if r[0] == 0x7F]
+            if bad or not rx: return self.msg('save failed (%s)' % out, A_RED)
+            self.flags_known = True; return self.msg('features saved as the power-on default: %s' % names, A_GRN)
         f, rx, out = send([E.m5a(1, 10, [self.flags & 127, self.flags >> 7 & 127])], 'tui_feat', True, self.port)
         rr = [r for r in E.replies(rx, 10) if r[0] != 0x7F]
         if not rr: return self.msg('no reply to feat (%s)' % out, A_RED)
@@ -503,11 +519,10 @@ class UI:
         self.flags = r[1] | (r[4] << 7 if len(r) > 4 else 0); self.flags_known = True
 
     def bootpic(self, extra):
-        cmd = [PYSYS, os.path.dirname(os.path.abspath(__file__)) + '/bootpic.py'] + extra + (['--live', '--yes'] if self.live else [])
+        import bootpic as BP
         if self.live: self.msg('boot picture upload running (a few minutes) ...')
-        r = subprocess.run(cmd, capture_output=True, text=True)
-        out = (r.stdout + r.stderr).strip().splitlines()
-        for line in out[-2:]: self.msg(line, A_GRN if r.returncode == 0 else A_RED)
+        out = quiet(lambda: BP.main(extra + (['--live', '--yes'] if self.live else [])))
+        self.msg(out, A_RED if 'rror' in out or 'no/negative' in out else A_GRN)
 
     def bootpic_file(self, path):
         path = os.path.expanduser(path)
@@ -594,10 +609,12 @@ class UI:
 
     def backup(self):
         if not self.live: return self.msg('b backs up the unit: switch to LIVE first (l)', A_YEL)
-        self.msg('backup running (dev.py backup) ...')
-        r = subprocess.run([sys.executable, os.path.dirname(os.path.abspath(__file__)) + '/dev.py', 'backup', 'tui_' + time.strftime('%H%M%S')],
-                           capture_output=True, text=True)
-        self.msg(((r.stdout + r.stderr).strip().splitlines() or ['rc %d' % r.returncode])[-1], A_GRN if r.returncode == 0 else A_RED)
+        import mg30_backup as MB
+        res = {}
+        out = quiet(lambda: res.update(r=MB.full_backup(port=self.port)))
+        if 'r' not in res: self.msg('backup failed: %s' % out, A_RED); return False
+        self.msg('backup -> %s (%d missing parts)' % (os.path.basename(res['r'][0]), len(res['r'][1])), A_GRN if not res['r'][1] else A_YEL)
+        return True
 
     # ------------------------------------------------------------ keys
     def key(self, k):
@@ -703,6 +720,14 @@ def main():
     a = sys.argv[1:]
     opt = lambda k, dflt=None: a[a.index(k) + 1] if k in a else dflt
     src = opt('--from') or newest(BK + '*.mg30patch')
+    if not src and '--snapshot' not in a:                   # first start: no preset backup yet -> read the presets now
+        print('Scissors editor: no preset backup found (%s).' % BK)
+        print('Connect the MG-30 by USB (normal mode, switched on) and press Enter to read all presets now (about a minute),')
+        try: input('or Ctrl-C to quit. ')
+        except (KeyboardInterrupt, EOFError): sys.exit('\nquit')
+        import mg30_backup as MB
+        src, miss = MB.full_backup(port=opt('--port'))
+        print('backup ->', src, '(%d missing parts)' % len(miss))
     tails = opt('--tails', newest(BK + '*.tails.bin'))
     if tails == 'none': tails = None
     ui = UI(Doc(src, tails), opt('--port'))

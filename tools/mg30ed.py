@@ -34,7 +34,8 @@ IDS = {'WAH': 0, 'CMP': 1, 'EFX': 2, 'AMP': 3, 'EQ': 4, 'GATE': 5, 'MOD': 6, 'DL
 NAMES = {v: k for k, v in IDS.items() if k != 'S/R'}
 LEVEL_DB = [0, -1, -2, -3, -4, -5, -6, -8, -10, -12, -15, -18, -24, -30, -40, None]
 CTRL = {'stock': 0, 'toggle': 1, 'scene': 2}
-OUT = '/home/user/mg30/work/mg30ed/'
+import scissors_env as ENV
+OUT = os.path.join(ENV.WORK, 'mg30ed') + os.sep
 
 
 def nib(b): return bytes(x for v in b for x in (v >> 4, v & 15))
@@ -151,9 +152,9 @@ def send(msgs, name, live, port=None):
         for m in msgs[:12]: print('  ', m.hex(' '))
         return []
     log = f[:-4] + '.jsonl'
-    cmd = [sys.executable, os.path.dirname(__file__) + '/mg30_send.py', f, '--live', '--log', log] + (['--port', port] if port else [])
-    subprocess.run(cmd, check=False)
-    return [bytes.fromhex(j['msg']) for j in map(json.loads, open(log)) if j['dir'] == 'in']
+    import mg30_send as MS                                   # in-process (also inside the packaged program)
+    MS.send_messages(msgs, True, port, log, label=[f])
+    return [bytes.fromhex(j['msg']) for j in map(json.loads, open(log)) if j['dir'] == 'in'] if os.path.exists(log) else []
 
 
 def replies(rx, sub):
@@ -164,7 +165,8 @@ TAILS = None   # newest backups/presets/*.tails.bin (mg30ed backup) = stored tai
 a_tails = None
 def tail_payload(n, s):
     import glob
-    f = a_tails or TAILS or max(glob.glob('/home/user/mg30/backups/presets/*.tails.bin'), key=os.path.getmtime)
+    f = a_tails or TAILS or max(glob.glob(os.path.join(ENV.BACKUPS, '*.tails.bin')) or [None], key=lambda x: os.path.getmtime(x) if x else 0)
+    if not f: return None
     t = open(f, 'rb').read()[(n * 3 + s) * 0x72:(n * 3 + s + 1) * 0x72]
     return t[4:] if t[0] == 0xE7 else None
 
@@ -172,14 +174,17 @@ def tail_payload(n, s):
 XS_TYPES = {'DLY': (1, 61, 9), 'RVB': (2, 70, 5), 'EFX': (3, 20, 7), 'MOD': (4, 54, 7)}   # payload type code, scene param offset, param bytes (F6)
 PL_X = (0x08, 0x20)
 XS_CODE_T = {1: 'DLY', 2: 'RVB', 3: 'EFX', 4: 'MOD'}
-ALLPATCH = '/home/user/mg30/backups/presets/20261213_gen2_v105_MG30AllPatch.mg30patch'
+ALLPATCH = os.path.join(ENV.BACKUPS, '20261213_gen2_v105_MG30AllPatch.mg30patch')
 a_from = None
 
 
 def weights():
-    sys.path.insert(0, os.path.dirname(__file__) + '/fwpatch')
-    import gen_tables as GT
-    return GT
+    if ENV.IN_REPO and os.path.isfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fwpatch', 'gen_tables.py')):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) + '/fwpatch')
+        import gen_tables as GT                                  # development: computed from the measurements
+        return GT
+    import json, types                                           # packaged / outside the repo: exported table
+    return types.SimpleNamespace(**json.load(open(ENV.data('weights.json'))))
 
 
 def scene_chunk(n, s, src=None):

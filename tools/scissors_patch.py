@@ -36,7 +36,10 @@ def main():
     args = [x for i, x in enumerate(a) if x != '-o' and (i == 0 or a[i - 1] != '-o')]
     official = args[0]
     here = os.path.dirname(os.path.abspath(__file__))
-    patch = args[1] if len(args) > 1 else max(glob.glob(os.path.join(here, '..', 'release', '*', '*.scp')) + glob.glob(os.path.join(here, '*.scp')), key=os.path.getmtime)
+    found = glob.glob(os.path.join(here, '..', 'release', '*', '*.scp')) + glob.glob(os.path.join(here, '*.scp')) + \
+            glob.glob(os.path.join(getattr(sys, '_MEIPASS', here), 'data', 'release', '*', '*.scp'))     # packaged program
+    if len(args) < 2 and not found: sys.exit('ERROR: no Scissors patch (.scp) found — pass its path')
+    patch = args[1] if len(args) > 1 else max(found, key=os.path.getmtime)
     try: name, img, sha = apply(official, patch)
     except (ValueError, OSError) as e: sys.exit('ERROR: %s' % e)
     out = out or os.path.join(os.path.dirname(os.path.abspath(official)), 'MG-30_EN_GEN2_V1.0.5_%s.bin' % name)
