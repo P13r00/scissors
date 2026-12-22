@@ -155,13 +155,18 @@ Presets are numbered 0–127 (1A = 0, 2B = 5) and scenes 0–2. All commands: **
 
 ## Setting it up
 
-Read these in order:
+No programming tools needed — three steps:
 
-1. **[Install guide](docs/INSTALL.md)** — back up your presets, put the pedal in update mode, flash, check, and how to
-   go back to the official firmware.
-2. **[Build guide](docs/BUILD.md)** — this repository contains no NUX files, so the firmware image is built from the
-   official NUX V1.0.5 update on your computer (one command, plus an automatic test run).
-3. **[User guide](docs/USER_GUIDE.md)** — every feature in detail.
+1. **Get NUX's official firmware** (MG-30 **EN Gen2 V1.0.5**) from the NUX website and unzip it.
+2. **Make the Scissors file:** open [`release/scissors-v0.1.0-beta.1/scissors-patcher.html`](release/scissors-v0.1.0-beta.1/scissors-patcher.html)
+   in your browser (download it and double-click — it works offline) and drop NUX's `.bin` on it. It checks the file,
+   builds the Scissors firmware and checks that too. Nothing is uploaded.
+3. **Flash it** like a normal update: with NUX's own *Device Updater* on Windows or macOS, or `tools/mg30_flash.py` on
+   Linux. The **[install guide](docs/INSTALL.md)** walks you through it, including the backup first and how to go
+   back to the official firmware.
+
+Then the **[user guide](docs/USER_GUIDE.md)** explains every feature. (Developers who want to build the firmware from
+source: [build guide](docs/BUILD.md).)
 
 Good to know before you start: flashing takes about 30 minutes, resets your user IRs to factory, and works for the
 **EN version of the MG-30 Gen2 on firmware V1.0.5** only.

@@ -26,12 +26,29 @@ LOG = ROOT + '/work/flash/'
 def die(msg): sys.exit('ABORT: ' + msg)
 
 
+def trusted_sums():
+    """sha256 of every published release image: release/*/SHA256SUMS (next to this tool or in the repo) -> {name: sha}."""
+    here = os.path.dirname(os.path.abspath(__file__)); out = {}
+    for base in (os.path.join(here, '..'), here, ROOT):
+        for f in glob.glob(os.path.join(base, 'release', '*', 'SHA256SUMS')):
+            for line in open(f):
+                if len(line.split()) == 2: out[line.split()[1]] = line.split()[0]
+    return out
+
+
 def resolve(arg):
     """-> (path, label); only the official image or a regress-verified patched build."""
     if arg == 'official':
         p = OFFICIAL
         if hashlib.sha256(open(p, 'rb').read()).hexdigest() != OFFICIAL_SHA: die('official image sha256 mismatch')
         return p, 'official V1.0.5'
+    if os.path.isfile(arg):                      # any file: trusted if its sha256 is published in a release (or official)
+        sha = hashlib.sha256(open(arg, 'rb').read()).hexdigest()
+        if sha == OFFICIAL_SHA: return arg, 'official V1.0.5'
+        for name, s in trusted_sums().items():
+            if s == sha: return arg, 'release %s' % name
+        if not os.path.exists(os.path.join(os.path.dirname(os.path.abspath(arg)), 'REGRESS_OK')):
+            die('%s: sha256 %s is not a published Scissors release image (release/*/SHA256SUMS) — refusing' % (arg, sha[:16]))
     bd = arg if os.path.isdir(arg) else os.path.join(ROOT, 'work/fw_patched', arg)
     if os.path.isfile(arg):
         bd = os.path.dirname(os.path.abspath(arg))

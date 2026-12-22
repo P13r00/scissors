@@ -11,13 +11,23 @@ Do this first. Keep the backup somewhere safe.
 
 Flashing resets user IRs to factory. If you have user IRs you need, save them before you flash.
 
-## 2. Enter DFU mode
+## 2. Make the Scissors firmware file
+
+The repository does not contain NUX's firmware, so you make the Scissors file from NUX's own update:
+
+1. Download the official **NUX MG-30 EN Gen2 V1.0.5** firmware from the NUX website and unzip it.
+2. Either open `release/scissors-v0.1.0-beta.1/scissors-patcher.html` in a browser (works offline) and drop
+   `MG-30_EN_GEN2_V1.0.5.bin` on it, **or** run `python3 tools/scissors_patch.py MG-30_EN_GEN2_V1.0.5.bin`.
+3. Both check that your file is the unmodified official one, apply the patch, and check the result against the tested
+   Scissors image. You get `MG-30_EN_GEN2_V1.0.5_scissors-0.1.0-beta.1.bin`.
+
+## 3. Enter DFU mode
 
 1. Power the unit off.
 2. Hold **UP + DOWN**.
 3. Power the unit on while still holding both. The display shows "Device Firmware Update".
 
-## 3. Flash
+## 4. Flash
 
 ### Linux
 
@@ -28,13 +38,12 @@ One-time setup:
 - The device tools (`mg30_flash.py`, `mg30ed.py`, `dev.py`) need only Python 3. `bootpic.py` also needs Pillow.
 - Building the image needs the arm-none-eabi toolchain and Python with unicorn, capstone and numpy (see [BUILD.md](BUILD.md)).
 
-The repository does not ship the firmware image. Build it from the official NUX file ([BUILD.md](BUILD.md)); the build
-must pass its emulator regression, which writes a `REGRESS_OK` stamp. The flasher only accepts an image with a matching
-stamp (or the official NUX image).
+The flasher only accepts the official NUX image or an image whose sha256 is listed in a release's `SHA256SUMS`
+(so a damaged or wrong file is refused).
 
 ```
-python3 tools/dev.py flash-prep scissors-0.1.0-beta.1 --linux        # checks + dry run, prints the exact command
-python3 tools/mg30_flash.py scissors-0.1.0-beta.1 --live --yes        # unit in DFU mode, ~30 min
+python3 tools/mg30_flash.py MG-30_EN_GEN2_V1.0.5_scissors-0.1.0-beta.1.bin               # dry run: checks the file
+python3 tools/mg30_flash.py MG-30_EN_GEN2_V1.0.5_scissors-0.1.0-beta.1.bin --live --yes # unit in DFU mode, ~30 min
 ```
 
 After the flash, power-cycle the unit normally, then:
@@ -54,7 +63,7 @@ To go back to stock: `python3 tools/mg30_flash.py official --live --yes`. It exp
 
 Use the official **NUX Device Updater**. Select the `MG-30_EN_GEN2_V1.0.5_scissors-0.1.0-beta.1.bin` file in place of the official file. Follow the same steps as an official update.
 
-## 4. Check the install
+## 5. Check the install
 
 1. Power-cycle the unit.
 2. Check the firmware CRC. The expected value is in `release/scissors-v0.1.0-beta.1/CRC.txt`.
