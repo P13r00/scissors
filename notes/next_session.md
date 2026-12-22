@@ -105,3 +105,7 @@ to notes/history.md. Don't add history here.
   settings byte5 = 1), owner: logo OK, fast redraw OK, presets/sound OK. Both MIDI backends (raw ALSA + python-rtmidi) `[HW]`.
   Repo private on GitHub (P13r00/scissors), release workflow (Linux + Windows; macOS runners never started).
   NEXT: NAM upload — USB capture of one QuickTone NAM upload (VM) on the Scissors firmware -> op + payload (firmware.md "NAM upload").
+- 2026-12-22 **v0.2.0-beta.1 released** (GitHub pre-release, Linux + Windows builds OK): NAM upload (op 0x58, byte-identical to
+  QuickTone, read-back `[HW]`), cab IR import (QuickTone conversion decoded, <=0.00013 dB, read-back + A/B by ear `[HW]`),
+  IR slot select CC 9=25/CC 66=slot-1 `[HW]`, restore, TUI A/B compare. Firmware unchanged (195D6B95).
+  Open: Windows/macOS hardware test; IR display curve exact (approx. now); xslot weights; spill freeze (off).
