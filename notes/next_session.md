@@ -101,3 +101,7 @@ to notes/history.md. Don't add history here.
 3. B7 offline: analyse work/bootloader/bl_20261220.bin (Ghidra, NXP SDK first): chunk index vs sequential placement.
 4. Optional offline: slave IR stage (stuck.md result 12-20).
 5. Later: P8 final report.
+- 2026-12-22 **Scissors v0.1.0-beta.1 FLASHED** `[HW]` CRC 195D6B95, IRs restored, Scissors boot logo uploaded (19 s, status 3,
+  settings byte5 = 1), owner: logo OK, fast redraw OK, presets/sound OK. Both MIDI backends (raw ALSA + python-rtmidi) `[HW]`.
+  Repo private on GitHub (P13r00/scissors), release workflow (Linux + Windows; macOS runners never started).
+  NEXT: NAM upload — USB capture of one QuickTone NAM upload (VM) on the Scissors firmware -> op + payload (firmware.md "NAM upload").

@@ -593,3 +593,14 @@ Budget: 600 MHz / (48 kHz / 8) = 100 000 cycles per 8-sample block. Counts are i
 - Boot screen FUN_10bb8: G8[5] != 0 -> FUN_102aa full-screen copy from **flash 0x61b5d000**, 800x480 RGB565 LE,
   source **row-major** (y*800+x), transposed into the column-major framebuffer `[EMULATED]`; G8[5] == 0 -> stock logo.
   Unit 12-22: G8[5] = 0 (stock logo) `[HW]` (peek). Region 0x1b5d000..0x1c19000 is outside bootloader/HW config/presets.
+
+## NAM upload (QuickTone side) — first look 2026-12-22 `[STATIC]`
+- QuickTone 2.6.7.16 embeds NeuralAmpModelerCore (strings: "Unsupported root architecture", "Plain WaveNet has only
+  submodel 0", "Params vector does not match expected size…"); file filter "*.image;*.nam;" in FUN_005a4940 (file
+  dialog; ".image" = startup picture?), "USER AMP" in FUN_005c23e0 / FUN_00672b70.
+- Worker class NamFileThread (vftable 0x0b799880, started in FUN_00495770): run() = FUN_00b22350 -> FUN_00b34860,
+  FUN_00b411f0, FUN_00b41d80, then copies two 1024-float buffers (0x0b9c0fc0 -> 0x0b9b8f98.., 0x0b9b8fa0 -> 0x0b9b7f98..)
+  and calls progress callbacks; no training/fitting strings in the exe -> QuickTone RUNS the .nam model on the PC
+  (preview / level match?) `[HYPOTHESIS]`; the device payload + SysEx op are NOT found yet.
+- Device: slave (RT1176) has 10 NAM slots (AMP ids 0x36..0x3f, "USER AMP"), weights SDRAM 0x80760000 + n*0x2000.
+- Next: USB capture of one QuickTone NAM upload (VM) -> op + payload; compare payload with the .nam weights (json).

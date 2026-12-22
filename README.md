@@ -175,8 +175,9 @@ No programming tools needed — three steps:
    Linux. The **[install guide](docs/INSTALL.md)** walks you through it, including the backup first and how to go
    back to the official firmware.
 
-> The ready-made `scissors` program is tested on Linux with a real MG-30. The Windows and macOS builds are made the
-> same way but **not yet tested with a pedal** — feedback welcome.
+> The ready-made `scissors` program is tested on Linux with a real MG-30. The Windows build is made the same way but
+> **not yet tested with a pedal** — feedback welcome. macOS: no ready-made build in this beta yet (build it on a Mac with
+> `python3 tools/build_dist.py`, or run the tools from the repository).
 
 Then the **[user guide](docs/USER_GUIDE.md)** explains every feature. (Developers who want to build the firmware from
 source: [build guide](docs/BUILD.md).)
