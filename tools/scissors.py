@@ -6,6 +6,7 @@
   scissors flash FILE.bin       flash a firmware file (Linux; on Windows/macOS use NUX's Device Updater)
   scissors bootpic [PICTURE]    boot picture: Scissors logo or your own picture (add --live --yes to upload; --off = NUX logo)
   scissors backup               read all presets from the MG-30 into a backup file
+  scissors restore BACKUP [P]   write presets back from a backup (P = all or e.g. 1A,2B; add --live --yes)
   scissors status               is the MG-30 connected, which Scissors features are on
   scissors ed ...               the command-line editor (all mg30ed commands; see docs/CLI.md)
   scissors version
@@ -44,6 +45,11 @@ def main():
     if cmd == 'backup':
         import mg30_backup as MB
         out, miss = MB.full_backup(rest[0] if rest else None); print('backup ->', out, '| missing parts:', len(miss)); return
+    if cmd == 'restore':
+        if not rest: sys.exit('usage: scissors restore BACKUP.mg30patch [all | 1A,2B,...] [--live --yes]')
+        import mg30_backup as MB
+        ok = MB.restore(rest[0], next((x for x in rest[1:] if not x.startswith('--')), 'all'), '--live' in rest and '--yes' in rest)
+        sys.exit(0 if ok else 1)
     if cmd == 'status':
         import mg30_port, scissors_env as ENV
         p = mg30_port.describe()

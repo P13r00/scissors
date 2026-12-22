@@ -271,7 +271,8 @@ class UI:
                 ('set', 'EXP PEDALS', ['e1', 'e2']), ('set', 'S/R LOOP', ['srmix'])]
         if EXTRAS and len(xs) < 2: out.append(('set', 'EXTRA SLOTS', ['xadd']))
         out += [('set', 'FEATURES', ['f_' + f for f, _, _ in FEATS[:4]]), ('set', '', ['f_' + f for f, _, _ in FEATS[4:]]),
-                ('set', '', ['f_apply', 'f_save']), ('set', 'BOOT IMAGE', ['bp_logo', 'bp_file', 'bp_off'])]
+                ('set', '', ['f_apply', 'f_save']), ('set', 'BOOT IMAGE', ['bp_logo', 'bp_file', 'bp_off']),
+                ('set', 'BACKUP', ['bk_now', 'bk_restore'])]
         return out
 
     def cell(self):
@@ -305,7 +306,9 @@ class UI:
                 'f_save': 'Enter: switch now AND keep them as the power-on default (stored write, backup first)',
                 'bp_logo': 'Enter: upload the Scissors logo as boot picture (a few minutes)',
                 'bp_file': 'Enter: upload your own picture as boot picture (path to a PNG/JPG)',
-                'bp_off': 'Enter: back to the NUX logo at power-on'}.get(c, '') or (
+                'bp_off': 'Enter: back to the NUX logo at power-on',
+                'bk_now': 'Enter: read all presets (+ IRs, Scissors data) from the unit into a new backup file',
+                'bk_restore': 'Enter: write presets from a backup file back into the unit (safety backup + read-back check)'}.get(c, '') or (
                 'Space: %s %s (then apply now / save as default)' % ('turn off' if self.flags & dict((f, b) for f, b, _ in FEATS)[c[2:]] else 'turn on',
                 dict((f, t) for f, _, t in FEATS)[c[2:]]) if c.startswith('f_') else '')
 
@@ -369,7 +372,8 @@ class UI:
                'up': 'UP ' + ('toggle', 'momentary')[st['up'] & 1], 'longt': 'long press %d ms' % (st['longt'] or 600),
                'e1': 'EXP1 ' + e1, 'e2': 'EXP2 ' + e2, 'srmix': 'return mix ' + ('ON' if d.payload(n, s)[0x58] else 'off'),
                'xadd': '+ add extra slot', 'f_apply': 'apply now', 'f_save': 'save as default',
-               'bp_logo': 'Scissors logo', 'bp_file': 'own picture…', 'bp_off': 'NUX logo'}
+               'bp_logo': 'Scissors logo', 'bp_file': 'own picture…', 'bp_off': 'NUX logo',
+               'bk_now': 'back up all presets now', 'bk_restore': 'restore presets from a backup…'}
         for f, b, t in FEATS: val['f_' + f] = ('✓ ' if self.flags & b else '· ') + t
         for ri, (k, v, cells) in enumerate(rows):
             if k != 'set': continue
@@ -491,6 +495,11 @@ class UI:
                      lambda t: self.bootpic(['--off'] if c == 'bp_off' else []) if t.strip() == 'yes' else self.msg('cancelled'))
         elif c == 'bp_file' and op == 'act':
             self.ask('picture file (PNG/JPG; fitted to 800x480)', '', lambda t: self.bootpic_file(t.strip()))
+        elif c == 'bk_now' and op == 'act': self.backup()
+        elif c == 'bk_restore' and op == 'act':
+            nb = newest(BK + '*.mg30patch') or ''
+            self.ask('backup file to restore from (Enter = newest)', nb, lambda f: self.ask(
+                'which presets: all, or e.g. 1A,2B', 'all', lambda p: self.restore_ask(os.path.expanduser(f.strip()) or nb, p.strip())))
         elif c == 'srmix' and op == 'act':
             v2 = 0 if d.payload(n, s)[0x58] else 1
             d.set_section(n, s, 'srmix', bytes([v2])); self.msg('scene %d S/R return mix: %s' % (s + 1, 'ON' if v2 else 'off'))
@@ -517,6 +526,22 @@ class UI:
 
     def read_flags(self, r):
         self.flags = r[1] | (r[4] << 7 if len(r) > 4 else 0); self.flags_known = True
+
+    def restore_ask(self, f, presets):
+        import mg30_backup as MB
+        if not os.path.isfile(f): return self.msg('no such file: %s' % f, A_RED)
+        try: MB.parse_presets(presets)
+        except SystemExit as e: return self.msg(str(e), A_RED)
+        if not self.live: return self.msg(quiet(lambda: MB.restore(f, presets, False)), A_DIM)
+        self.ask('OVERWRITE presets %s in the unit with %s (a safety backup is taken first). Type yes' % (presets, os.path.basename(f)), '',
+                 lambda t: self.restore_run(f, presets) if t.strip() == 'yes' else self.msg('cancelled'))
+
+    def restore_run(self, f, presets):
+        import mg30_backup as MB
+        self.msg('restore running (safety backup, write, read-back: a few minutes) ...')
+        res = {}
+        out = quiet(lambda: res.update(ok=MB.restore(f, presets, True, self.port)))
+        self.msg(out, A_GRN if res.get('ok') else A_RED)
 
     def bootpic(self, extra):
         import bootpic as BP

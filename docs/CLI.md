@@ -224,3 +224,19 @@ to the unit, then:
 
 Storing needs a backup from the same day and a typed `yes`. The editor reads the presets from the newest backup file
 (`--from FILE` to choose another).
+
+## Backup and restore
+
+```
+scissors backup                                          # all presets + user IRs + Scissors data -> ~/Scissors/backups/presets/
+scissors restore BACKUP.mg30patch 2B                     # dry run: what would be written
+scissors restore BACKUP.mg30patch 2B,5A --live --yes     # write those presets back
+scissors restore BACKUP.mg30patch all --live --yes       # write all 128 presets back
+```
+
+(From the repository: `python3 tools/mg30_backup.py full` / `python3 tools/mg30_backup.py restore …`.)
+A live restore always: takes a **safety backup** of what is in the pedal now, writes the chosen presets the same way
+QuickTone's import does (including each preset's user IR), writes the Scissors data back if the backup has a
+`.tails.bin` next to it, then **reads everything back** and reports whether the restored presets match.
+The backup files are in QuickTone's format, so QuickTone can import them too.
+In the editor: the **BACKUP** row (*back up all presets now*, *restore presets from a backup…*).

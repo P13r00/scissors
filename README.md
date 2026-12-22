@@ -138,6 +138,8 @@ your home directory. From the repository you can also run it as `python3 tools/m
   split and merge, and which footswitch (DOWN / UP / CTRL, short or long press) switches it — a ● means yes.
 - **Below the chain:** lane levels, footswitch modes, expression pedals, the effects loop, the Scissors
   **features** on/off, and the **boot picture** (Scissors logo, your own picture, or back to the NUX logo).
+- **Backups:** the BACKUP row saves all presets (with their IRs) and restores them later — the whole bank or just a
+  few presets — with a safety backup first and a read-back check after.
 - **Nothing reaches the pedal by accident.** The editor starts in *dry-run*; press `l` and type `live` to connect,
   `i` to read what the pedal has, `b` to back up your presets, `w` to send your changes. The bottom line always tells
   you what Space will do, and `?` shows every key.

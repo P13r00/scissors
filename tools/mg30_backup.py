@@ -101,6 +101,65 @@ def full_backup(out=None, port=None):
     return out, miss
 
 
+def parse_presets(spec):
+    """'all' | '1A,2B,5' (unit names or slot numbers 0..127) -> sorted slot list."""
+    if not spec or spec == 'all': return list(range(128))
+    out = set()
+    for x in spec.replace(' ', '').split(','):
+        x = x.upper()
+        if x[-1:] in 'ABCD' and x[:-1].isdigit(): out.add((int(x[:-1]) - 1) * 4 + 'ABCD'.index(x[-1]))
+        elif x.isdigit(): out.add(int(x))
+        else: raise SystemExit('bad preset name %r (use e.g. 2B or all)' % x)
+    if any(not 0 <= n < 128 for n in out): raise SystemExit('presets go from 1A to 32D')
+    return sorted(out)
+
+
+def restore(backup, presets='all', live=False, port=None):
+    """Write presets (+ their user IRs, + Scissors data if <backup>.tails.bin exists) from a backup back to the unit.
+    LIVE: 1. fresh safety backup  2. QuickTone-import messages per preset (stored writes)  3. Scissors tails + COMMIT
+    4. read everything back and compare the restored presets. Dry run otherwise. -> True when the read-back matches."""
+    from mg30_sysex import write_sequence
+    import mg30_send as MS, scissors_env as ENV, time
+    d = open(backup, 'rb').read()
+    if len(d) != 128 * REC: raise SystemExit('%s is not a full MG-30 backup (128 presets)' % backup)
+    slots = parse_presets(presets)
+    name = lambda n: '%d%s' % (n // 4 + 1, 'ABCD'[n % 4])
+    seq = []
+    for n in slots: seq += write_sequence(d[n * REC:(n + 1) * REC], n)
+    tf = backup[:-len('.mg30patch')] + '.tails.bin' if backup.endswith('.mg30patch') else None
+    tmsgs, img = [], None
+    if tf and os.path.exists(tf):
+        import mg30ed as E
+        img = bytearray(open(tf, 'rb').read())
+        for n in range(128):
+            if n not in slots: img[n * 3 * 0x72:(n + 1) * 3 * 0x72] = bytes(3 * 0x72)
+        tmsgs = E.restore_msgs(bytes(img))
+    nir = sum(1 for n in slots if int.from_bytes(d[n * REC + OFF_IRFLAG:n * REC + OFF_IRFLAG + 4], 'little'))
+    print('restore %d preset(s) %s from %s: %d messages, %d with user IR%s' % (len(slots), ','.join(map(name, slots[:8])) + ('…' if len(slots) > 8 else ''),
+          os.path.basename(backup), len(seq), nir, ', + Scissors data (%d messages)' % len(tmsgs) if tmsgs else ''))
+    if not live:
+        print('DRY RUN (nothing sent). Add --live --yes to write these presets into the MG-30.'); return True
+    safety, miss = full_backup(port=port)
+    print('safety backup of the current presets ->', safety)
+    if not MS.send_messages(seq, True, port, os.path.join(ENV.ensure(ENV.WORK), 'restore_%s.jsonl' % time.strftime('%Y%m%d_%H%M%S')), label='restore'):
+        raise SystemExit('restore stopped: the unit did not confirm a write (safety backup: %s)' % safety)
+    if tmsgs:
+        import mg30ed as E
+        E.commit_guard([n for n in slots if any(img[(n * 3 + s_) * 0x72] == 0xE7 for s_ in range(3))], True)
+        E.send(tmsgs, 'restore_tails', True, port)
+    check, _ = full_backup(port=port)
+    c = open(check, 'rb').read(); bad = []
+    for n in slots:
+        a_, b_ = d[n * REC:(n + 1) * REC], c[n * REC:(n + 1) * REC]
+        same = a_[4:4 + 3 * CHUNK] == b_[4:4 + 3 * CHUNK]                     # the 3 scene chunks
+        if int.from_bytes(a_[OFF_IRFLAG:OFF_IRFLAG + 4], 'little'):              # with a user IR: IR part too
+            same = same and a_[OFF_IRFLAG:] == b_[OFF_IRFLAG:]
+        if not same: bad.append(name(n))
+    print('read-back:', 'all %d restored presets match the backup' % len(slots) if not bad else 'DIFFERENT: %s' % ','.join(bad))
+    print('read-back backup ->', check)
+    return not bad
+
+
 def main():
     a = sys.argv[1:]
     if not a or a[0] == 'selftest':
@@ -117,6 +176,10 @@ def main():
     elif a[0] == 'ir-requests':
         seq, slots = ir_requests(a[1]); open(a[2], 'wb').write(b''.join(seq))
         print(len(seq), 'requests for IR slots', slots, '->', a[2], '(NOT sent)')
+    elif a[0] == 'restore':
+        if len(a) < 2: sys.exit('usage: mg30_backup.py restore BACKUP.mg30patch [PRESETS: all | 1A,2B,...] [--live --yes]')
+        ok = restore(a[1], next((x for x in a[2:] if not x.startswith('--')), 'all'), '--live' in a and '--yes' in a)
+        sys.exit(0 if ok else 1)
     elif a[0] == 'full':
         out, miss = full_backup(a[1] if len(a) > 1 else None)
         print('backup ->', out, '| missing parts:', len(miss))
