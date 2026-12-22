@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/bootlogo/bootlogo-800x480-dark.png" alt="Scissors" width="560"></p>
+<p align="center"><img src="assets/bootlogo/social-preview-1280x640.png" alt="Scissors" width="720"></p>
 
 # Scissors
 
