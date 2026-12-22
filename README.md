@@ -31,6 +31,8 @@ no computer needed while you play.
 **Screen**
 - **A new main page** with its own layout and colours, and a fast redraw when you change presets or scenes.
 - **A chain editor on the pedal** to set all of the above — open it with one knob.
+- **A full-screen editor on your computer** (Linux terminal) that shows a whole preset at once — see
+  [Editing from your computer](#editing-from-your-computer-the-scissors-editor).
 - **Your own boot picture.** The Scissors logo by default, or any picture you like.
 
 **Safety**
@@ -85,11 +87,60 @@ The full tour, page by page and row by row, is in the **[user guide](docs/USER_G
 
 ---
 
-## The command-line editor (optional)
+## Editing from your computer: the Scissors editor
 
-Everything above works on the pedal. If you use Linux, a small command-line tool can do the same from the computer —
-handy for setting up many presets at once or keeping your setup in a text file. Nothing is sent unless you add
-`--live`, so you can always try a command first.
+Everything above works on the pedal itself. If you'd rather see a whole preset at once, plug the MG-30 into a Linux
+computer and open the **Scissors editor** — a full-screen editor that runs in the terminal:
+
+```
+python3 tools/mg30tui.py
+```
+
+```
+ mg30tui  DRY-RUN   2B PeteT Plexi Lead  tail VALID   unsent: -
+  SCENE 1   SCENE 2   SCENE 3   1 2 3 / [ ] scene   PgUp/PgDn preset
+                                    ROUTING            SWITCH LISTS    LONG PRESS
+   #  BLOCK  MODEL            ON    LANE SPLIT MERGE   DOWN UP  CTRL   DOWN UP
+   1  WAH    CLYDE            off   A    ·     ·        ·   ·    ·      ·   ·
+   2  CMP    K COMP           off   A    ·     ·        ·   ·    ·      ·   ·
+   3  GATE   NOISE GATE       on    A    ·     ·        ·   ·    ·      ·   ·
+   4  EFX    T SCREAM         on    A    ·     ·        ·   ·    ·      ·   ·
+   5  AMP    1987 X 50        on    A    ·     ·        ·   ·    ·      ·   ·
+   6  IR     GB412            on    A    ·     ·        ·   ·    ·      ·   ·
+   7  EQ     6-BAND EQ        on    A    ·     ·        ·   ·    ·      ·   ·
+   8  S/R    SEND/RETURN      off   A    ·     ·        ·   ·    ·      ·   ·
+   9  MOD    FLANGER          off   A    ·     ·        ·   ●    ·      ·   ·
+  10  DLY    DUOTIME          on    A    ·     ·        ●   ·    ·      ·   ·
+  11  RVB    ROOM             off   A    ·     ·        ·   ·    ·      ●   ·
+  12  PATCH  PATCH LEVEL      on    A    ·     ·        ·   ·    ·      ·   ·
+
+ CPU         █████████████████████████████████████████████████░░░ 80893 / 85001 (95%)
+ ROUTING     [ off (stock) ]  [ lane A 0 dB ]  [ lane B 0 dB ]
+ SWITCHES    [ CTRL stock ]  [ DOWN toggle ]  [ UP toggle ]  [ long press 600 ms ]
+ EXP PEDALS  [ EXP1 EFX.3:0-100 ]  [ EXP2 off ]
+ S/R LOOP    [ return mix ON ]
+ FEATURES    [ ✓ status line ]  [ ✓ editor ]  [ ✓ main page ]  [ ✓ colours ]
+             [ ✓ stomp+ ]  [ ✓ EXP map ]  [ ✓ S/R mix ]  [ ✓ move select ]
+   (unit: not read, i)   [ apply now ]  [ save as default ]
+ BOOT IMAGE  [ Scissors logo ]  [ own picture… ]  [ NUX logo ]
+```
+
+- **Pick a preset** in the preset list on the left (shown cut off above; Tab or ← to get there, or `/` and type `12B`),
+  and a scene with `1` `2` `3`.
+- **Move to any cell and press Space.** The grid shows the whole chain: which lane each block is on, where the lanes
+  split and merge, and which footswitch (DOWN / UP / CTRL, short or long press) switches it — a ● means yes.
+- **Below the chain:** lane levels, footswitch modes, expression pedals, the effects loop, the Scissors
+  **features** on/off, and the **boot picture** (Scissors logo, your own picture, or back to the NUX logo).
+- **Nothing reaches the pedal by accident.** The editor starts in *dry-run*; press `l` and type `live` to connect,
+  `i` to read what the pedal has, `b` to back up your presets, `w` to send your changes. The bottom line always tells
+  you what Space will do, and `?` shows every key.
+
+Keys, safety rules and details: **[editor guide](docs/CLI.md#the-terminal-editor-mg30tui)**.
+
+### Typed commands (advanced)
+
+The same things are available as single commands — handy for scripts or setting up many presets at once.
+Nothing is sent unless you add `--live`:
 
 ```
 python3 tools/mg30ed.py feat --live                                 # which Scissors features are on
@@ -98,11 +149,7 @@ python3 tools/mg30ed.py exp 5 0 e1=DLY.1:0-100 --live               # 2B, scene 
 python3 tools/bootpic.py my_picture.png --live --yes                # your own boot picture
 ```
 
-Prefer arrow keys to commands? **`python3 tools/mg30tui.py`** opens a full-screen terminal editor: the chain,
-the stomp lists, routing, EXP, the Scissors features and the boot picture on one screen, Space to change a cell.
-
-Presets are numbered 0–127 (1A = 0, 2B = 5) and scenes 0–2. All commands and examples:
-**[CLI reference](docs/CLI.md)**.
+Presets are numbered 0–127 (1A = 0, 2B = 5) and scenes 0–2. All commands: **[CLI reference](docs/CLI.md)**.
 
 ---
 
