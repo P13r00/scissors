@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """12-22: per-second home repaint monitor (hdbg, ed, page byte). Usage: homemon.py [secs=90]"""
 import sys, os, time, struct, subprocess
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 sys.path.insert(0, os.path.dirname(__file__)); import mg30_cpu as C
 secs = float(sys.argv[1]) if len(sys.argv) > 1 else 90
-nm = subprocess.run(['arm-none-eabi-nm', '/home/user/mg30/work/fw_patched/core7e/blob.elf'], capture_output=True, text=True).stdout
+nm = subprocess.run(['arm-none-eabi-nm', _REPO + '/work/fw_patched/core7e/blob.elf'], capture_output=True, text=True).stdout
 S = {l.split()[2]: int(l.split()[0], 16) for l in nm.splitlines() if len(l.split()) == 3}
-u = C.Unit(); LOG = open('/home/user/mg30/work/dev/homemon_%s.log' % time.strftime('%H%M%S'), 'w')
+u = C.Unit(); LOG = open(_REPO + '/work/dev/homemon_%s.log' % time.strftime('%H%M%S'), 'w')
 def snap():
     v = struct.unpack('<8I2H8I', u.peek(S['hdbg'], 64) + u.peek(S['hdbg'] + 64, 4)); e = u.peek(S['ed'] + 8, 8)
     return v, e[0], e[4], u.peek(0x20003680, 1)[0], struct.unpack('<I', u.peek(S['ui_dbg_ch'], 4))[0], struct.unpack('<I', u.peek(S['ui_dbg_f'], 4))[0]

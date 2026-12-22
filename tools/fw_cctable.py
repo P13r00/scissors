@@ -3,7 +3,8 @@
 {type, cc_array*, live*, shadow*, count}, max 32, type 0xff ends). [STATIC] init data from fw_initemu.
 Usage: fw_cctable.py [live_base_hex]"""
 import sys, glob, os, struct
-W='/home/user/mg30/work/fw_1.0.5'
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
+W=_REPO + '/work/fw_1.0.5'
 segs=[(0,open(f'{W}/master_t4_code.bin','rb').read())]
 for fn in glob.glob(f'{W}/ram_t4/ram_*.bin'):
     segs.append((int(os.path.basename(fn)[4:12],16),open(fn,'rb').read()))

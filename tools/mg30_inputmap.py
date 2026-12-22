@@ -4,12 +4,13 @@ debounced key table 0x20014d00 (64 B, u16 per key, key 0x18 = CTRL at 0x20014d30
 change with a timestamp. Bytes that change during the first 2 s (owner idle) are treated as noise and ignored.
 Usage: mg30_inputmap.py [SECS=120]  -> work/inputmap/inputmap_<stamp>.txt"""
 import sys, os, time
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 sys.path.insert(0, os.path.dirname(__file__))
 from mg30_cpu import Unit
 A = [('enc', 0x20014a98), ('key', 0x20014d00)]
 secs = float(sys.argv[1]) if len(sys.argv) > 1 else 120
-u = Unit(); os.makedirs('/home/user/mg30/work/inputmap', exist_ok=True)
-out = open('/home/user/mg30/work/inputmap/inputmap_%s.txt' % time.strftime('%Y%m%d_%H%M%S'), 'w')
+u = Unit(); os.makedirs(_REPO + '/work/inputmap', exist_ok=True)
+out = open(_REPO + '/work/inputmap/inputmap_%s.txt' % time.strftime('%Y%m%d_%H%M%S'), 'w')
 def snap(): return [u.peek(a, 64) for _, a in A]
 prev = snap(); noise = set(); t0 = time.time(); n = 0
 while time.time() - t0 < secs:

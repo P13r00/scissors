@@ -13,6 +13,7 @@ Checks: (1) light chain: every timed block (load phase included, prepare bit 0x4
 (4) guard cap: budget + guard raised to 92 000 (the 12-20 lock-up setting) -> guard still sheds at W_BUDGET.
 Usage: fw_xslot_loadtime_tests.py BUILD"""
 import sys, os, struct, re, functools
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 B = sys.argv[1] if len(sys.argv) > 1 else 'core7c1'
 sys.argv[1:] = [B]; sys.path.insert(0, os.path.dirname(__file__))
 import fw_xslot_tests as XT
@@ -20,7 +21,7 @@ from fw_render import pluck
 print = functools.partial(print, flush=True)
 RT, SYM = XT.RT, XT.SYM
 SDR, SDW = (int(v) for v in os.environ.get('MEMCOST', '40,30').split(','))
-WB = int(re.search(r'#define W_BUDGET (\d+)', open('/home/user/mg30/tools/fwpatch/weights.h').read()).group(1))
+WB = int(re.search(r'#define W_BUDGET (\d+)', open(_REPO + '/tools/fwpatch/weights.h').read()).group(1))
 XS = SYM['xs']; ACT, OVER, LDM, LSTOP, STALL, DPREV, LDUSED, STEP_EST, STEPS = 10, 11, 37, 38, 40, 44, 52, 56, 60
 LD_STALL = 12000
 fails = 0

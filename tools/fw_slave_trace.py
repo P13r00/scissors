@@ -5,6 +5,7 @@ nonzero vs zero 32-bit values (as float when plausible). Output: the ordered cha
 for the PCs that read nonzero data but only write zeros, the zero operands they read (address + value) = candidate
 missing factors. Usage: fw_slave_trace.py [blocks=16] [ir_byte=1]"""
 import sys, os, struct, math
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 sys.path.insert(0, os.path.dirname(__file__))
 from fw_slave_emu import Slave, ir_setup, IRS
 from unicorn import UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE, UC_MEM_WRITE
@@ -71,5 +72,5 @@ print('\nwriters of OUT: %s' % sorted(set('%#x' % pc for pc, _ in ow)))
 # never-written-in-run, read-as-zero addresses near the IR struct (state that the boot should have filled)
 irz = sorted({ad for b, q, pc, rw, ad, sz, v in log if rw == 'R' and IRS <= ad < IRS + 0x3100 and not tiny(v, sz)})
 print('IR struct offsets read as zero: %d, e.g. %s' % (len(irz), ' '.join('+%#x' % (a - IRS) for a in irz[:24])))
-import pickle; pickle.dump(log, open('/home/user/mg30/work/p7/slave_trace.pkl', 'wb'))
+import pickle; pickle.dump(log, open(_REPO + '/work/p7/slave_trace.pkl', 'wb'))
 print('SUMMARY log -> work/p7/slave_trace.pkl')

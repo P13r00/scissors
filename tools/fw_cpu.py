@@ -3,13 +3,14 @@
 plus the whole chain executor. Budget: RT1052 @ 600 MHz, 48 kHz / 8 = 6000 blocks/s → 100 000 cycles per block.
 Instructions ≠ cycles (FP latency, SDRAM waits): report both raw counts and the share of the budget at CPI 1.0/1.5."""
 import sys, os, math, struct
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 sys.path.insert(0, os.path.dirname(__file__))
 from fw_audio import AudioEmu, SLOTS, SLOTFN, LIVE
 from unicorn import UC_HOOK_CODE
-REC = open('/home/user/mg30/backups/presets/20261213_gen2_v105_1A_CT-RectoBeast.mg30patch', 'rb').read()
+REC = open(_REPO + '/backups/presets/20261213_gen2_v105_1A_CT-RectoBeast.mg30patch', 'rb').read()
 COUNT = {'WAH': 6, 'CMP': 23, 'EFX': 36, 'MOD': 36, 'DLY': 9, 'RVB': 14}
 NAMES = {}
-for l in open('/home/user/mg30/work/fw_1.0.5/block_models.tsv'):
+for l in open(_REPO + '/work/fw_1.0.5/block_models.tsv'):
     p = l.rstrip('\n').split('\t'); NAMES[(p[0], int(p[2]))] = p[3]
 
 def measure(slot, model, warm=64, n=16):

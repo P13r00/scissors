@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """[EMULATED] tests for the M4 extension tail + SysEx op 0x5A (build with feature 'ext'). Usage: fw_ext_tests.py [build]"""
 import sys, os, struct, subprocess
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 sys.path.insert(0, os.path.dirname(__file__))
 B = sys.argv[1] if len(sys.argv) > 1 else 'ext'
-P = '/home/user/mg30/work/fw_patched/%s/' % B
+P = _REPO + '/work/fw_patched/%s/' % B
 os.environ['MG30_T4_IMAGE'] = P + 'master_t4_code.bin'; os.environ['MG30_T4_STREAM'] = P + 'stream_t4.bin'
 from fw_emu import Emu, LIVE, G18
 import mg30_sysex as SX
-ALL = open('/home/user/mg30/backups/presets/20261213_gen2_v105_MG30AllPatch.mg30patch', 'rb').read()
+ALL = open(_REPO + '/backups/presets/20261213_gen2_v105_MG30AllPatch.mg30patch', 'rb').read()
 IMG = 0x80190000; MSG = 0x20065000; SCB = 0x200152e0
 fails = 0
 def check(c, m):

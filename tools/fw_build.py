@@ -13,9 +13,10 @@ Every hook goes through a guarded veneer: blob magic at ITCM 0x30400 -> blob fn;
 Outputs: MG-30_EN_GEN2_V1.0.5_<name>.bin (NUX DFU container), stream_t4.bin, master_t4_code.bin, blob.elf/.map,
 DIFF.txt (every changed byte range must be an intended region; anything else aborts the build)."""
 import sys, os, re, struct, subprocess, hashlib, importlib.util, zlib
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB
 
-ROOT = '/home/user/mg30/'
+ROOT = _REPO + '/'
 ORIG_BIN = ROOT + 'work/fw_1.0.5/NUX_MG30_Firmware_EN_Gen2_V1.0.5_Windows/MG-30_EN_GEN2_V1.0.5.bin'
 ORIG_SHA = None
 SRC = ROOT + 'tools/fwpatch/'

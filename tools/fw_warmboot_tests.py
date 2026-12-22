@@ -7,10 +7,11 @@ Simulation: session 1 enables flags over USB; 'reboot' = fresh emulator (ITCM re
 does every boot [HW C0DE0002]) with the blob RAM copied over BEFORE any blob code runs; then the boot preset load.
 Usage: fw_warmboot_tests.py BUILD [expect=bug|fixed]"""
 import sys, os
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 B = sys.argv[1] if len(sys.argv) > 1 else 'core6'
 EXPECT = sys.argv[2] if len(sys.argv) > 2 else 'fixed'
 sys.argv[1:] = [B]; sys.path.insert(0, os.path.dirname(__file__))
-P = '/home/user/mg30/work/fw_patched/%s/' % B
+P = _REPO + '/work/fw_patched/%s/' % B
 os.environ['MG30_T4_IMAGE'] = P + 'master_t4_code.bin'; os.environ['MG30_T4_STREAM'] = P + 'stream_t4.bin'
 import fw_ext_tests as X
 from fw_emu import Emu, G18

@@ -2,10 +2,11 @@
 """Render spillover / routing scenarios with the real master DSP slot code (Unicorn). Writes work/p7/audio/*.wav and
 prints tail-energy numbers. [EMULATED] audio — slot code is real; envelope/crossfade tables are assumed (fw_audio.py)."""
 import sys, os, math, struct
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 sys.path.insert(0, os.path.dirname(__file__))
 from fw_audio import AudioEmu, SLOTFN, SLOTS, write_wav, LIVE
-SR = 48000; OUT = '/home/user/mg30/work/p7/audio/'
-ALL = open('/home/user/mg30/backups/presets/20261213_gen2_v105_MG30AllPatch.mg30patch', 'rb').read()
+SR = 48000; OUT = _REPO + '/work/p7/audio/'
+ALL = open(_REPO + '/backups/presets/20261213_gen2_v105_MG30AllPatch.mg30patch', 'rb').read()
 lab = lambda s: '%d%s' % (s // 4 + 1, 'ABCD'[s % 4])
 
 def pluck(n, t0=0.1, dur=0.35, f=220.0, amp=0.35):

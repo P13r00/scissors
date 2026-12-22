@@ -2,10 +2,11 @@
 """P-par emulation: stock FUN_114c clears non-adjacent parallel bits (must match [HW] 2026-12-17 T12a/c/d/g);
 patched image (work/fw_patched/parfree) keeps them and the audio builder routes them. Prints [EMULATED] results."""
 import sys, os, struct
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 sys.path.insert(0, os.path.dirname(__file__))
 from fw_emu import Emu, LIVE
 import fw_emu_tests as T
-PATCHED = '/home/user/mg30/work/fw_patched/%s/master_t4_code.bin' % (sys.argv[1] if len(sys.argv) > 1 else 'parfree')
+PATCHED = _REPO + '/work/fw_patched/%s/master_t4_code.bin' % (sys.argv[1] if len(sys.argv) > 1 else 'parfree')
 CASES = [  # name, order (block ids), b93, HW result for byte 93 on the live scene
     ('T12a stock MOD DLY RVB', [5, 0, 1, 2, 3, 9, 4, 10, 6, 7, 8, 11], 1, 1),
     ('T12c MOD EFX DLY (DLY||EFX)', [5, 0, 1, 6, 2, 7, 3, 9, 4, 10, 8, 11], 1, 0),

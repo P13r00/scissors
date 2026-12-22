@@ -11,9 +11,10 @@ Pack layout (all little endian, offsets relative to the pack start = stream 0x4d
 Marker test blocks: 4 KiB of xorshift32 bytes (seed = block stream offset) at stream 0x4f0000, 0x528000, 0x57f000; their crc32
 is in the header area +0x100.. so dev.py can verify after flashing (op 0x5A PEEK)."""
 import sys, struct, zlib
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 from PIL import Image, ImageDraw, ImageFont
-OUT = '/home/user/mg30/work/fw_patched/data/'
-F = '/home/user/Documents/red_wedge_theme/fonts/'
+OUT = _REPO + '/work/fw_patched/data/'
+F = _os.environ.get('SCISSORS_FONTS', _os.path.expanduser('~/Documents/red_wedge_theme/fonts/'))
 BASE = 0x4d0000
 MARK_BLOCKS = (0x4f0000, 0x528000, 0x57f000)
 FONTS = [  # (file, px, chars)   order = font index 0..3 used by ui_gfx.c (FONT_BIG, FONT_NUM, FONT_VAL, FONT_LAB)

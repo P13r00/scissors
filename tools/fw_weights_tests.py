@@ -2,7 +2,8 @@
 """gen_tables.py measured-weights path: synthetic sweep (cycles = emulated instr x 1.5, exe = blocks + resident) in the
 exact format of mg30_cpu.py sweep -> weights.h must reproduce instr x 1.5 x MARGIN, resident and budget. Restores weights.h."""
 import os, sys, json, subprocess, tempfile, re
-ROOT = '/home/user/mg30/'; G = ROOT + 'tools/fwpatch/gen_tables.py'; H = ROOT + 'tools/fwpatch/weights.h'
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
+ROOT = _REPO + '/'; G = ROOT + 'tools/fwpatch/gen_tables.py'; H = ROOT + 'tools/fwpatch/weights.h'
 sys.path.insert(0, ROOT + 'tools'); import mg30_cpu as C
 prov = {}; cur = None
 for l in open(ROOT + 'work/p7/cpu_results.txt'):

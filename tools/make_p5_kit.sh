@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build the P5 test kit (DRY-RUN files only) into work/p5/kit/. Plan + expected results: notes/p5_plan.md.
 set -e
-cd /home/user/mg30
+cd "$(cd "$(dirname "$0")/.." && pwd)"
 K=work/p5/kit; S="python3 tools/mg30_sysex.py"; mkdir -p $K
 P1A=backups/presets/20261213_gen2_v105_1A_CT-RectoBeast.mg30patch
 # T00 backup / read-only

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Scenario tests on the emulated master image (fw_emu.Emu). Prints [EMULATED] results; see notes/firmware.md."""
 import sys, os, struct
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 sys.path.insert(0, os.path.dirname(__file__))
 from fw_emu import Emu, LIVE, G18
-REC = open('/home/user/mg30/backups/presets/20261213_gen2_v105_1A_CT-RectoBeast.mg30patch', 'rb').read()
+REC = open(_REPO + '/backups/presets/20261213_gen2_v105_1A_CT-RectoBeast.mg30patch', 'rb').read()
 NAMES = ['WAH', 'CMP', 'EFX', 'AMP', 'EQ', 'GATE', 'MOD', 'DLY', 'RVB', 'IR', 'S/R', 'PATCH']
 MSG = 0x20065000
 
@@ -128,7 +129,7 @@ if __name__ == '__main__':
     print('== E6 op 0x0c edit-buffer write (kit t06_edit_efx_mod.syx = 1A with EFX 21 + b93 0x10), 3 chunks')
     sys.path.insert(0, os.path.dirname(__file__)); import mg30_send
     e = fresh()
-    for m in mg30_send.split_msgs(open('/home/user/mg30/work/p5/kit/t06_edit_efx_mod.syx', 'rb').read()):
+    for m in mg30_send.split_msgs(open(_REPO + '/work/p5/kit/t06_edit_efx_mod.syx', 'rb').read()):
         e.w8(MSG, m); e.call(0x707e, MSG)
     print('   live EFX byte %#x b93 %#04x order %s' % (e.r8(LIVE + 2)[0], e.r8(LIVE + 0x5d)[0], list(e.r8(LIVE + 0x5e, 12))))
     print('   calls:', sorted(set(x[0] for x in e.log)), '| storage writes:', sum(1 for x in e.log if x[0] == 'storage_write'))
@@ -150,7 +151,7 @@ if __name__ == '__main__':
 
     print('== E9 preset change FUN_647a(n): writes to DLY/RVB work RAM or slot state? (14A->14B same models, 6A->6B DLY differs)')
     from unicorn import UC_HOOK_MEM_WRITE
-    ALL = open('/home/user/mg30/backups/presets/20261213_gen2_v105_MG30AllPatch.mg30patch', 'rb').read()
+    ALL = open(_REPO + '/backups/presets/20261213_gen2_v105_MG30AllPatch.mg30patch', 'rb').read()
     WATCH = [('DLY work SDRAM', 0x80200000, 0x80260000), ('RVB work OCRAM', 0x20240000, 0x20280000),
              ('DLY slot ctl', 0x20001300, 0x20001300 + 0x100), ('slot code ITCM', 0x38000, 0x3e000),
              ('slot coef DTCM', 0x20028000, 0x2002e000)]
@@ -185,13 +186,13 @@ if __name__ == '__main__':
     print('   apply FUN_daa2; PC FUN_12cc6). Per file: messages, faults, persistent writes (storage/flash stubs).')
     import glob
     e = fresh()
-    ALL = open('/home/user/mg30/backups/presets/20261213_gen2_v105_MG30AllPatch.mg30patch', 'rb').read()
+    ALL = open(_REPO + '/backups/presets/20261213_gen2_v105_MG30AllPatch.mg30patch', 'rb').read()
     for s in range(128):
         r = ALL[s * 9902:(s + 1) * 9902]
         for ch in range(3): e.w8(0x80190000 + s * 0x300 + ch * 0x100, r[4 + ch * 142:4 + (ch + 1) * 142])
     e.call(0xd50e)
     PERSIST = ('storage_write', 'storage_write2', 'preset_persist', 'flash_erase', 'flash_prog')
-    for f in sorted(glob.glob('/home/user/mg30/work/p5/kit/*.syx')):
+    for f in sorted(glob.glob(_REPO + '/work/p5/kit/*.syx')):
         msgs = mg30_send.split_msgs(open(f, 'rb').read()); faults = []; n0 = len(e.log)
         for m in msgs:
             try:

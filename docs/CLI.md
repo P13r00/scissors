@@ -208,6 +208,7 @@ keys — no command syntax to remember.
   marks, the DOWN/UP/CTRL stomp lists and the long-press lists — move to a cell and press **Space**.
 - Below: CPU estimate, ROUTING levels, SWITCHES modes, EXP PEDALS, S/R LOOP, **FEATURES** (Space toggles a feature,
   then *apply now* or *save as default*) and **BOOT IMAGE** (Scissors logo, your own picture, or back to the NUX logo).
+- **Mouse:** click a preset, scene tab or cell; clicking the selected cell again does what Space does; the wheel scrolls.
 - The bottom line always says what Space will do. `?` shows all keys.
 
 It starts in **DRY-RUN**: edits are collected and `w` only writes the message files. Press `l` and type `live` to talk

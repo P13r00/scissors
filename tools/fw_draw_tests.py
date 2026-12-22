@@ -4,6 +4,7 @@
 reference, both buffers identical (sync), and no write into the shown buffer during any frame of the NEW build.
 Usage: fw_draw_tests.py NEW [REF=core7d0]"""
 import sys, os, hashlib, importlib
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 NEW = sys.argv[1]; REF = sys.argv[2] if len(sys.argv) > 2 else 'core7d0'
 sys.path.insert(0, os.path.dirname(__file__))
 from unicorn import UC_HOOK_MEM_WRITE
@@ -48,7 +49,7 @@ def seq(B, watch):
 
 ref, _ = seq(REF, False); new, shown = seq(NEW, True)
 import subprocess
-_sy = lambda b: subprocess.run(['arm-none-eabi-nm', '/home/user/mg30/work/fw_patched/%s/blob.elf' % b], capture_output=True, text=True).stdout
+_sy = lambda b: subprocess.run(['arm-none-eabi-nm', _REPO + '/work/fw_patched/%s/blob.elf' % b], capture_output=True, text=True).stdout
 FOOT = ('ed_take_key' in _sy(NEW)) != ('ed_take_key' in _sy(REF))
 NOXS = (' xslot_prepare' in _sy(REF)) and (' xslot_prepare' not in _sy(NEW))   # beta: no CPU meter, EXTRA rows 'not in this firmware'
 fails = 0

@@ -2,11 +2,12 @@
 """[EMULATED] slave (t3, RT1176) harness, first slice: cab/IR stage. Code @0 (slave_t3_code.bin), init RAM dumps
 (work/fw_1.0.5/ram_t3), stream_t3 at XIP 0x30040000. Usage: fw_slave_emu.py  -> IR stage impulse response summary."""
 import os, struct, glob, math, sys
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 from unicorn import Uc, UcError, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS, UC_HOOK_INSN_INVALID, UC_HOOK_MEM_UNMAPPED
 from unicorn.arm_const import *
 from unicorn.arm_const import UC_CPU_ARM_CORTEX_M7
 sys.path.insert(0, os.path.dirname(__file__)); import fw_vfpdp
-W = '/home/user/mg30/work/fw_1.0.5/'
+W = _REPO + '/work/fw_1.0.5/'
 RET = 0xFFF0
 class Slave:
     def __init__(self):
@@ -31,7 +32,7 @@ class Slave:
         try: uc.emu_start(fn | 1, RET, count=limit)
         except UcError as e: raise RuntimeError('slave emu error %s at pc=%#x' % (e, uc.reg_read(UC_ARM_REG_PC)))
         return uc.reg_read(UC_ARM_REG_R0)
-ALL = '/home/user/mg30/backups/presets/20261213_gen2_v105_MG30AllPatch.mg30patch'
+ALL = _REPO + '/backups/presets/20261213_gen2_v105_MG30AllPatch.mg30patch'
 IRS = 0x20002bb4          # IR stage struct [STATIC]: +2 load state, +4 requested / +6 loaded IR index, +0x4c IR (0x2000 B)
 def ir_setup(s, preset=0, scene=0, ir_byte=None):
     """boot IR bank copy (FUN_2d23c: flash 0x30080000 -> SDRAM 0x80000000, 0x320000 B), preset chunk as the slave mirror,

@@ -74,4 +74,21 @@ press(ui, '2'); check(ui.s == 1, 'scene 2'); press(ui, ']'); check(ui.s == 2, ']
 press(ui, 'PGDN'); check(ui.n == 1, 'PgDn next preset'); press(ui, 'PGUP')
 check(ui.key('q') is True and ui.prompt, 'quit asks with unsent edits'); press(ui, 'ESC')
 check(not ui.live and ui.key('l') and ui.prompt, 'live needs typed confirm'); press(ui, 'nope', 'ENTER'); check(not ui.live, 'still dry-run')
+# ---- mouse (2026-12-22): clicks map onto the drawn cells; second click on the selected cell = Space
+ui = fresh()
+def draw(u):
+    cv = T.Canvas(T.MIN_H, T.MIN_W + 10); u.draw(cv); return cv
+def at(u, tag):
+    draw(u); h = [(y, x0) for y, x0, x1, t in u.hits if t == tag]; return h[0] if h else None
+pos = at(ui, ('preset', 1)); ui.click(pos[0], pos[1]); check(ui.n == 1 and ui.focus == 'grid', 'click preset 1B selects it')
+pos = at(ui, ('preset', 0)); ui.click(*pos)
+pos = at(ui, ('scene', 2)); ui.click(*pos); check(ui.s == 2, 'click SCENE 3 tab'); ui.click(*at(ui, ('scene', 0)))
+rows = ui.rows(); ri = next(i for i, (k, v, c) in enumerate(rows) if k == 'blk' and v == 'DLY'); ci = T.CHAIN_COLS.index('L')
+before = bytes(ui.d.payload(0, 0)[:8])
+y, x = at(ui, ('cell', ri, ci)); ui.click(y, x)
+check(ui.row == ri and ui.col == ci and bytes(ui.d.payload(0, 0)[:8]) == before, 'first click on DLY/DOWN cell only moves the cursor')
+ui.click(*at(ui, ('cell', ri, ci))); check(bytes(ui.d.payload(0, 0)[:8]) != before, 'second click toggles DLY in the DOWN list (= Space)')
+ui.click(*at(ui, ('cell', ri, ci))); check(bytes(ui.d.payload(0, 0)[:8]) == before, 'third click toggles it back')
+r0 = ui.row; ui.click(0, 0, 'down'); check(ui.row == r0 + 1, 'wheel down moves the row cursor')
+ui.ask('test prompt', '', lambda t: None); n0 = ui.n; ui.click(*at(ui, ('preset', 3))); check(ui.n == n0 and ui.prompt, 'clicks ignored while a prompt is open')
 print('mg30tui tests: %d checks OK' % ok)

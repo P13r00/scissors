@@ -3,9 +3,10 @@
 simulated power cycle (fresh emulator, RAM preset image of preset 127 carried over = what the flash holds) -> flags restored
 at boot; QuickTone-style overwrite of preset 127's chunk (tail stale) -> all off. Usage: fw_feat_tests.py BUILD"""
 import sys, os
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 B = sys.argv[1] if len(sys.argv) > 1 else 'core6'
 sys.argv[1:] = [B]; sys.path.insert(0, os.path.dirname(__file__))
-P = '/home/user/mg30/work/fw_patched/%s/' % B
+P = _REPO + '/work/fw_patched/%s/' % B
 os.environ['MG30_T4_IMAGE'] = P + 'master_t4_code.bin'; os.environ['MG30_T4_STREAM'] = P + 'stream_t4.bin'
 import fw_ext_tests as X, mg30ed as ED
 fails = 0

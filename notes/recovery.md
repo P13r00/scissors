@@ -8,7 +8,7 @@
 - Gen1 editor: QuickTone **V2.4.12.27** Windows (nuxaudio.com/?p=3427, labelled "Software (V5)"),
   `work/dl_qt_gen1/`, zip sha256 aafe2d97…6d8d. Backup use ONLY, never for analysis. Unit is V4.0.3;
   2.4.12.27 is labelled for V5. If it refuses V4 or asks to update firmware: decline, stop.
-  Run: `QT=gen1 tools/wine_setup.sh run`. Export ALL presets → Z:/home/user/mg30/backups/presets/
+  Run: `QT=gen1 tools/wine_setup.sh run`. Export ALL presets → Z:backups/presets/
 
 - Result 2026-12-13 `[HW]`: 2.4.12.27 under Wine (+ tools/mg30_bridge) connects and fully syncs
   (128×0x09, 384×0x0b, 24×0x6c, 3×0x0c), then shows "Please Connect" (red-X USB icon). The exe has

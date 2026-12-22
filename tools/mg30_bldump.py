@@ -3,6 +3,7 @@
 batches; two full passes must match. Output: work/bootloader/bl_<date>.bin + sha256. Queue item 3 / B7.
 Usage: mg30_bldump.py [--live]"""
 import sys, os, hashlib, time
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 sys.path.insert(0, os.path.dirname(__file__))
 import mg30ed as E
 from mg30_winscan import peek_msgs
@@ -25,7 +26,7 @@ if __name__ == '__main__':
     if not live: sys.exit(0)
     b = dump(live, 'b')
     print('passes equal:', a == b)
-    os.makedirs('/home/user/mg30/work/bootloader', exist_ok=True)
-    fn = '/home/user/mg30/work/bootloader/bl_%s.bin' % time.strftime('%Y%m%d')
+    os.makedirs(_REPO + '/work/bootloader', exist_ok=True)
+    fn = _REPO + '/work/bootloader/bl_%s.bin' % time.strftime('%Y%m%d')
     open(fn, 'wb').write(a); print(fn, len(a), 'sha256', hashlib.sha256(a).hexdigest()[:16])
     if a != b: sys.exit('PASSES DIFFER')

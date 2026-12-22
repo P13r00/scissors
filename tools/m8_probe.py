@@ -3,6 +3,7 @@
 change (6A -> 6B: DLY 7 -> 1, RVB same). Per block: model code in the ITCM window executed? work-RAM (SDRAM 0x80200000,
 0x60000) bytes written (model writes vs loader zero-fill), output level. -> work/m8/probe.txt (summary printed)."""
 import sys, os, math
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 sys.path.insert(0, os.path.dirname(__file__))
 import fw_render as FR
 from fw_audio import AudioEmu
@@ -27,7 +28,7 @@ for blk in range(n // 8):
     rows.append((blk, st['code'], st['wr'], st['zero'], math.sqrt(sum(v * v for v in l) / 8)))
     if sw - 1 <= blk <= sw + 500 and (blk - sw) in (-1, 0, 8, 15, 16, 17, 30, 60, 100, 200, 300, 400, 470, 478, 479, 480, 500):
         w = a.r8(*WORK); snap[blk - sw] = (hashlib.md5(w).hexdigest()[:8], sum(1 for i in range(0, len(w), 4) if w[i:i + 4] != bytes(4)))
-with open('/home/user/mg30/work/m8/probe.txt', 'w') as f:
+with open(_REPO + '/work/m8/probe.txt', 'w') as f:
     for r in rows[sw - 4:]: f.write('%5d code %6d wr %6d zero %6d rms %.5f\n' % r)
 def phase(lo, hi, pred): return [r[0] - sw for r in rows[sw + lo:sw + hi] if pred(r)]
 pre = rows[sw - 4:sw]

@@ -5,11 +5,12 @@ glyphs decoded from the firmware image bank C (variant D = drawable with today's
 Data = the review state of fw_ui_shots.py (preset 01A, scene 1, lanes, two extras). Run with system python3 (PIL).
 Usage: ui_mock.py -> work/p9/ui/theme_*.png"""
 import sys, os
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 sys.path.insert(0, os.path.dirname(__file__))
 from PIL import Image, ImageDraw, ImageFont
 from fw_images import Bank
-OUT = '/home/user/mg30/work/p9/ui/'
-F = '/home/user/Documents/red_wedge_theme/fonts/'
+OUT = _REPO + '/work/p9/ui/'
+F = _os.environ.get('SCISSORS_FONTS', _os.path.expanduser('~/Documents/red_wedge_theme/fonts/'))
 BEBAS = F + 'BebasNeue/BebasNeue_Regular.ttf'
 BARLOW = F + 'Barlow/BarlowCondensed-SemiBold.ttf'
 INK, PANEL, BTN, CREAM, CREAM2, GREY, RED, RED2 = (14, 15, 13), (25, 26, 23), (48, 48, 44), (244, 241, 225), (225, 223, 208), \

@@ -10,6 +10,7 @@ Restore: mg30_backup.py build-restore ALL.mg30patch OUT.syx [slots,..]  (persist
 Check:  mg30_backup.py selftest   (rebuild all 128 records from capture a_connect, compare with QuickTone's AllPatch export)
 """
 import sys, json, os
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 sys.path.insert(0, os.path.dirname(__file__))
 from mg30_sysex import HDR, REC, CHUNK, OFF_IRFLAG, OFF_IR, OFF_TAIL, unpack, msg
 
@@ -163,8 +164,8 @@ def restore(backup, presets='all', live=False, port=None):
 def main():
     a = sys.argv[1:]
     if not a or a[0] == 'selftest':
-        recs, miss = assemble(['/home/user/mg30/work/p4/a_connect.jsonl'])
-        ref = open('/home/user/mg30/backups/presets/20261213_gen2_v105_MG30AllPatch.mg30patch', 'rb').read()
+        recs, miss = assemble([_REPO + '/work/p4/a_connect.jsonl'])
+        ref = open(_REPO + '/backups/presets/20261213_gen2_v105_MG30AllPatch.mg30patch', 'rb').read()
         same = 0
         for s in range(128):
             b = ref[s * REC:(s + 1) * REC]

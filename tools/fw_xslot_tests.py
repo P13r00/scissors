@@ -3,10 +3,11 @@
 must equal: stock chain, then a separate original slot (same model + params, same cold start through the stock loader).
 Usage: fw_xslot_tests.py [build=xs]"""
 import sys, os, struct, math
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 sys.path.insert(0, os.path.dirname(__file__))
 B = sys.argv[1] if len(sys.argv) > 1 else 'xs'
 import fw_router_tests as RT
-RT.P = P = '/home/user/mg30/work/fw_patched/%s/' % B
+RT.P = P = _REPO + '/work/fw_patched/%s/' % B
 import fw_ext_tests as X
 from fw_audio import AudioEmu, write_wav
 from fw_render import pluck, SR
@@ -68,7 +69,7 @@ if __name__ == '__main__':
         tol = 2e-4 if typ == 'RVB' else 0
         audible = wet > 1e-3 if typ in ('DLY', 'RVB') else max(abs(p - q) for p, q in zip(L, stage1[0])) > 1e-3   # EFX/MOD: no tail; must change the sound
         check(d <= tol and audible, 'max |diff| %.3g (tol %g), tail rms %.4f, audible %s, xslot active=%s' % (d, tol, wet, audible, a.r8(SYM['xs'] + 4 + 6, 1)[0] if 'xs' in SYM else '?'))
-        if typ == 'DLY': write_wav('/home/user/mg30/work/p7/audio/xslot_extra_dly.wav', L, R)
+        if typ == 'DLY': write_wav(_REPO + '/work/p7/audio/xslot_extra_dly.wav', L, R)
     print('== routing ON (dry blend 0x85, A -6/B -12 dB) + extra DLY after PATCH == router output -> original DLY')
     rt = (0, 0x10, 0x85, 0x96)
     a = RT.make(True, route=rt); set_ext(a, []); s1r = RT.run(a, x, True)
@@ -80,7 +81,7 @@ if __name__ == '__main__':
     a = RT.make(True); set_ext(a, [xdesc('DLY', 5, 3, live), xdesc('RVB', 8, 8, live)])
     L, R = RT.run(a, x, True)
     check(all(math.isfinite(v) for v in L + R) and max(abs(v) for v in L) < 4, 'finite, peak %.3f' % max(abs(v) for v in L))
-    write_wav('/home/user/mg30/work/p7/audio/xslot_two_extras.wav', L, R)
+    write_wav(_REPO + '/work/p7/audio/xslot_two_extras.wav', L, R)
     sys.path.insert(0, os.path.dirname(__file__) + '/fwpatch'); import gen_tables as GT
     print('== weights (%s):' % GT.NOTE.split()[0] + ' load = resident + chain models + admitted extras; over budget -> newest extra bypassed')
     chain = GT.RESIDENT + sum(GT.W[t][(live[GT.W_BYTE[t]] & 0x3f) if (live[GT.W_BYTE[t]] & 0x3f) < len(GT.W[t]) else 0] for t in GT.W_TYPES)

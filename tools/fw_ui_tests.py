@@ -2,11 +2,12 @@
 """[EMULATED] M7 UI overlay on the play page (feature 'ui'), screenshots via the firmware's own page-0 draw + renderer.
 Usage: fw_ui_tests.py [build=full]   -> checks + PNGs in work/p9/ui/m7_*.png"""
 import sys, os, struct, subprocess
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 sys.path.insert(0, os.path.dirname(__file__))
 B = sys.argv[1] if len(sys.argv) > 1 else 'full'
-P = '/home/user/mg30/work/fw_patched/%s/' % B
+P = _REPO + '/work/fw_patched/%s/' % B
 import fw_screen as SCR
-OUT = '/home/user/mg30/work/p9/ui/'
+OUT = _REPO + '/work/p9/ui/'
 DRAW0 = 0x23196
 fails = 0
 def check(c, m):
@@ -323,7 +324,7 @@ if __name__ == '__main__':
         check(fo2 == fs, 'home off -> stock pixels (%d differing bytes)' % sum(a != b for a, b in zip(fo2, fs)))
     if 'g_block_model' in SYM:
         print('== model names = the firmware display lists (SDRAM 0x80186450 / 0x80186828) for every listed model')
-        exp = [l.rstrip('\n').split('\t') for l in open('/home/user/mg30/work/fw_1.0.5/block_models.tsv')]
+        exp = [l.rstrip('\n').split('\t') for l in open(_REPO + '/work/fw_1.0.5/block_models.tsv')]
         bid = {'WAH': 0, 'EFX': 2, 'AMP': 3, 'MOD': 6, 'DLY': 7, 'RVB': 8}; bad = []
         for blk, _, k, name, _ in exp:
             p_ = e.call(SYM['g_block_model'] & ~1, bid[blk], int(k)); got = e.r8(p_, 10).split(b'\0')[0].decode() if p_ else None
@@ -334,6 +335,6 @@ if __name__ == '__main__':
         edit_tests(B, fs)
     if 'ed' in SYM and NEWMAP:
         knob_tests(B)
-    if 'ed' in SYM and 'srmix' in open('/home/user/mg30/work/fw_patched/%s/DIFF.txt' % B).readline() and 'NPAGES' in open('/home/user/mg30/tools/fwpatch/ui_edit.c').read():
+    if 'ed' in SYM and 'srmix' in open(_REPO + '/work/fw_patched/%s/DIFF.txt' % B).readline() and 'NPAGES' in open(_REPO + '/tools/fwpatch/ui_edit.c').read():
         page_tests(B)
     print('ui tests: %s' % ('ALL OK' if not fails else '%d FAILED' % fails)); sys.exit(1 if fails else 0)

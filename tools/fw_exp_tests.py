@@ -3,9 +3,10 @@
 current scene's map (payload PL_EXP) instead of the stock target; empty map / flag off -> stock call. Router targets:
 blend / lane levels through router_exp_set, smoothed, audio checked against the stock lane-level mute. Usage: fw_exp_tests.py BUILD"""
 import sys, os, struct, subprocess
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 B = sys.argv[1] if len(sys.argv) > 1 else 'core7'
 sys.argv[1:] = [B]; sys.path.insert(0, os.path.dirname(__file__))
-P = '/home/user/mg30/work/fw_patched/%s/' % B
+P = _REPO + '/work/fw_patched/%s/' % B
 os.environ['MG30_T4_IMAGE'] = P + 'master_t4_code.bin'; os.environ['MG30_T4_STREAM'] = P + 'stream_t4.bin'
 import fw_ext_tests as X, fw_build as FB, mg30ed as ED
 from fw_emu import LIVE, G18

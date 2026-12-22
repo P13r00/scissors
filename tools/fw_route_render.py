@@ -2,12 +2,13 @@
 """Render routing scenarios through the real chain executor FUN_14924 (all master blocks real; AMP proxy = passthrough
 because the slave CPU is not emulated; IR record = its own gain-1 copy). [EMULATED] audio."""
 import sys, os, struct
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 sys.path.insert(0, os.path.dirname(__file__))
 from fw_audio import AudioEmu, SLOTS, write_wav, LIVE
 from fw_render import pluck, energy, SR, OUT
 from unicorn import UC_HOOK_CODE
 from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_PC, UC_ARM_REG_LR
-REC = open('/home/user/mg30/backups/presets/20261213_gen2_v105_1A_CT-RectoBeast.mg30patch', 'rb').read()
+REC = open(_REPO + '/backups/presets/20261213_gen2_v105_1A_CT-RectoBeast.mg30patch', 'rb').read()
 CHAIN_IN = (0x20011324, 0x20011344)
 
 def amp_pass(uc, addr, size, ud):

@@ -3,10 +3,11 @@
 Each build: (1) its feature tests with the blob loaded, (2) same with the padding zeroed (= bootloader did not load
 it) -> stock behaviour, (3) regression: fw_emu_tests.py output on the patched image == on the stock image."""
 import sys, os, subprocess, struct
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 sys.path.insert(0, os.path.dirname(__file__))
 from fw_emu import Emu
 from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_PC, UC_ARM_REG_LR
-P = '/home/user/mg30/work/fw_patched/'
+P = _REPO + '/work/fw_patched/'
 ok_all = True
 
 def check(name, cond, msg):

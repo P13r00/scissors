@@ -33,6 +33,7 @@ HELP = """\
  Works like a spreadsheet: move to a cell, press Space. The bottom line says what Space will do.
 
  Arrows        move  (Left from the first column / Tab: preset list)
+ Mouse         click a preset, scene, row or cell; click the selected cell again = Space; wheel scrolls
  Space, Enter  change the cell: toggle ● / ◆, cycle a mode, or open a text field
  + / -         step a value (lane levels, long-press time)
  Del           remove the extra slot under the cursor
@@ -222,7 +223,10 @@ A_NORM, A_DIM, A_BOLD, A_REV, A_RED, A_GRN, A_YEL, A_CYN = range(8)
 
 class Canvas:
     def __init__(self, h, w):
-        self.h, self.w = h, w; self.ops = []
+        self.h, self.w = h, w; self.ops = []; self.hits = []          # hits: (y, x0, x1, tag) clickable areas
+
+    def hit(self, y, x, w, tag):
+        if 0 <= y < self.h and x < self.w: self.hits.append((y, x, x + w, tag))
 
     def put(self, y, x, s, a=A_NORM):
         if 0 <= y < self.h and x < self.w: self.ops.append((y, x, s[:max(0, self.w - x)], a))
@@ -334,9 +338,9 @@ class UI:
         for i, k in enumerate(keys[self.top:self.top + list_h]):
             mark = '*' if d.dirty(k) else ('+' if any(d.status(k, x) == 'VALID' for x in range(3)) else ' ')
             a = (A_REV if self.focus == 'list' else A_BOLD) if k == n else (A_YEL if mark == '*' else A_NORM)
-            cv.put(2 + i, 0, ('%s%-3s %-15s' % (mark, PR.slotname(k), d.name(k)))[:LW - 1].ljust(LW - 1), a)
+            cv.put(2 + i, 0, ('%s%-3s %-15s' % (mark, PR.slotname(k), d.name(k)))[:LW - 1].ljust(LW - 1), a); cv.hit(2 + i, 0, LW - 1, ('preset', k))
         x0 = LW + 1
-        for i in range(3): cv.put(1, x0 + 10 * i, ' SCENE %d ' % (i + 1), A_REV if i == s else A_DIM)
+        for i in range(3): cv.put(1, x0 + 10 * i, ' SCENE %d ' % (i + 1), A_REV if i == s else A_DIM); cv.hit(1, x0 + 10 * i, 9, ('scene', i))
         cv.put(1, x0 + 31, '1 2 3 / [ ] scene   PgUp/PgDn preset', A_DIM)
         # chain grid: cell x positions
         X = {'lane': 35, 'split': 40, 'merge': 46, 'L': 54, 'M': 59, 'C': 63, 'longD': 70, 'longU': 75}
@@ -355,15 +359,18 @@ class UI:
                 base = A_DIM if val & 0x40 else (A_CYN if lane == 'B' else A_NORM)
                 cv.put(y, x0, '%3d  %-5s  %-16s %s' % (pos, b, PR.block_str(b, val).split(':', 1)[1].replace('(off)', '')[:16],
                                                        'off' if val & 0x40 else 'on'), A_BOLD if here else base)
+                cv.hit(y, x0, 34, ('row', ri))
                 txt = {'lane': ' %s ' % (lane if on else 'A'), 'split': ' ◆ ' if kv.get('split') == b else ' · ',
                        'merge': ' ◆ ' if kv.get('merge') == b else ' · '}
                 for f in LIST_NAME: txt[f] = ' ● ' if st[f] >> E.IDS[b] & 1 else ' · '
                 for ci, f in enumerate(cells):
                     cv.put(y, x0 + X[f] - 1 + (1 if f in ('L', 'longD', 'C') else 0), txt[f],
                            A_REV if here and ci == min(self.col, len(cells) - 1) else base)
+                    cv.hit(y, x0 + X[f] - 1 + (1 if f in ('L', 'longD', 'C') else 0), len(txt[f]), ('cell', ri, ci))
             else:
                 cv.put(y, x0, '  +  %-5s  %-16s    after %s' % (v['slot'], ('%s %s' % (v['type'], model_name(v['type'], v['model'])))[:16], v['anchor']),
                        A_REV if here else A_YEL)
+                cv.hit(y, x0, 60, ('cell', ri, 0))
             y += 1
         # CPU bar
         y += 1
@@ -390,7 +397,7 @@ class UI:
             cv.put(y, x0, v or ('  (unit: %s)' % ('read' if self.flags_known else 'not read, i') if cells[0] == 'f_apply' else ''), A_BOLD if v else A_DIM); x = x0 + 12 + (12 if cells[0] == 'f_apply' else 0)
             for ci, f in enumerate(cells):
                 t = '[ %s ]' % val[f]; here = self.focus == 'grid' and ri == self.row and ci == min(self.col, len(cells) - 1)
-                cv.put(y, x, t, A_REV if here else (A_DIM if f in ('levelA', 'levelB') and not on else A_NORM)); x += len(t) + 2
+                cv.put(y, x, t, A_REV if here else (A_DIM if f in ('levelA', 'levelB') and not on else A_NORM)); cv.hit(y, x, len(t), ('cell', ri, ci)); x += len(t) + 2
             y += 1
         # log + hint line
         ly = max(y + 1, H - 4)
@@ -405,6 +412,7 @@ class UI:
             keys_txt = ' w write  u undo  ? help  q quit '
             cv.put(H - 1, 0, (' ' + self.hint())[:W - len(keys_txt) - 1].ljust(W - len(keys_txt) - 1), A_CYN)
             cv.put(H - 1, W - len(keys_txt) - 1, keys_txt, A_REV)
+        self.hits = cv.hits
         if self.help:
             hl = HELP.splitlines(); hy = max(1, (H - len(hl)) // 2 - 1)
             for i, l in enumerate([' KEYS'] + hl + ['']): cv.put(hy + i, 1, l.ljust(min(W - 3, 96)), A_REV)
@@ -734,6 +742,29 @@ class UI:
         self.msg('backup -> %s (%d missing parts)' % (os.path.basename(res['r'][0]), len(res['r'][1])), A_GRN if not res['r'][1] else A_YEL)
         return True
 
+    # ------------------------------------------------------------ mouse
+    def click(self, y, x, btn='left'):
+        """mouse: left click on a preset/scene/row/cell selects it; a second click on the selected cell = Space.
+        Wheel scrolls the list (over it) or moves the row cursor. Ignored while a prompt is open (typed confirmations stay)."""
+        if self.prompt: return True
+        if self.help: self.help = False; return True
+        tag = next((t for (hy, hx0, hx1, t) in getattr(self, 'hits', []) if hy == y and hx0 <= x < hx1), None)
+        if btn in ('up', 'down'):
+            over_list = tag and tag[0] == 'preset'
+            if over_list: self.focus = 'list'
+            return self.key('KEY_UP' if btn == 'up' else 'KEY_DOWN')
+        if tag is None: return True
+        if tag[0] == 'preset': self.n = tag[1]; self.focus = 'grid'
+        elif tag[0] == 'scene': self.s = tag[1]
+        elif tag[0] == 'row': self.focus = 'grid'; self.row = tag[1]
+        elif tag[0] == 'cell':
+            ri, ci = tag[1], tag[2]
+            if self.focus == 'grid' and self.row == ri and min(self.col, len(self.rows()[ri][2]) - 1) == ci:
+                try: self.act('act')
+                except (Exception, SystemExit) as e: self.msg('error: %s' % e, A_RED)
+            else: self.focus, self.row, self.col = 'grid', ri, ci
+        return not self.quit
+
     # ------------------------------------------------------------ keys
     def key(self, k):
         d = self.d
@@ -811,6 +842,9 @@ def run_curses(ui):
         for i, (a, col) in enumerate(((A_RED, curses.COLOR_RED), (A_GRN, curses.COLOR_GREEN), (A_YEL, curses.COLOR_YELLOW), (A_CYN, curses.COLOR_CYAN))):
             curses.init_pair(i + 1, col, -1); pal[a] = curses.color_pair(i + 1) | (curses.A_BOLD if a == A_RED else 0)
         scr.keypad(True)
+        try:
+            curses.mousemask(curses.ALL_MOUSE_EVENTS | curses.REPORT_MOUSE_POSITION); curses.mouseinterval(0)
+        except Exception: pass
         while True:
             H, W = scr.getmaxyx()
             scr.erase()
@@ -823,6 +857,14 @@ def run_curses(ui):
                     except curses.error: pass
             scr.refresh()
             k = scr.get_wch()
+            if k == curses.KEY_MOUSE:
+                try: _, mx, my, _, bs = curses.getmouse()
+                except curses.error: continue
+                b4 = getattr(curses, 'BUTTON4_PRESSED', 0); b5 = getattr(curses, 'BUTTON5_PRESSED', 0x200000)
+                btn = 'up' if bs & b4 else 'down' if bs & b5 else 'left' if bs & (curses.BUTTON1_CLICKED | curses.BUTTON1_RELEASED | curses.BUTTON1_PRESSED) else None
+                if bs & curses.BUTTON1_PRESSED and not bs & curses.BUTTON1_CLICKED: continue      # act on release/click only
+                if btn and not ui.click(my, mx, btn): break
+                continue
             if not isinstance(k, str): k = curses.keyname(k).decode()
             if not ui.key(k): break
     os.environ.setdefault('ESCDELAY', '25')
@@ -852,6 +894,11 @@ def main():
     if '--snapshot' in a:
         ui.n = int(opt('--preset', ui.n)); ui.s = int(opt('--scene', 1)) - 1
         for k in filter(None, opt('--keys', '').split('~')):         # '~'-separated: names above or literal text (typed char by char)
+            if k.startswith(('CLICK:', 'WHEEL:')):
+                cv0 = Canvas(int(opt('--h', MIN_H)), int(opt('--w', MIN_W + 10))); ui.draw(cv0)
+                if k.startswith('CLICK:'): yy, xx = (int(v) for v in k[6:].split(',')); ui.click(yy, xx, 'left')
+                else: ui.click(0, 0, k[6:])
+                continue
             for kk in ([SNAP_KEYS[k]] if k in SNAP_KEYS else list(k)): ui.key(kk)
         cv = Canvas(int(opt('--h', MIN_H)), int(opt('--w', MIN_W + 10))); ui.draw(cv); print(cv.text())
         if '--log' in a: print('\n'.join(t for t, _ in ui.log))

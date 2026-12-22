@@ -3,8 +3,9 @@
 (code window, coef window, work RAM). For indices past the table, decode the bytes there as copy records and flag
 anything that would copy outside the slot's own windows. [STATIC] risk table for p5_plan T11."""
 import sys, struct
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 sys.argv = ['x', 't4', '0']
-exec(open('/home/user/mg30/tools/fw_cctable.py').read().split("L=int")[0])
+exec(open(_REPO + '/tools/fw_cctable.py').read().split("L=int")[0])
 SLOTS = [('WAH', 0, 0x271e4, 0x3c, 6), ('CMP', 1, 0x2000094c, 0x6c, 23), ('EFX', 2, 0x200014e0, 0x54, 36),
          ('MOD', 6, 0x21dc8, 0x54, 36), ('DLY', 7, 0x26690, 0x3c, 9), ('RVB', 8, 0x256c8, 0x48, 14)]
 def ok_dst(d, own):

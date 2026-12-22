@@ -3,7 +3,8 @@
 Usage: fw_peek.py <t3|t4> <addr> [count_words] [--str]   addr may be a list "a,b,c"
 """
 import sys, glob, os, struct
-W = '/home/user/mg30/work/fw_1.0.5'
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
+W = _REPO + '/work/fw_1.0.5'
 t = sys.argv[1]
 code = {'t3': 'slave_t3_code.bin', 't4': 'master_t4_code.bin'}[t]
 segs = [(0, open(f'{W}/{code}', 'rb').read())]

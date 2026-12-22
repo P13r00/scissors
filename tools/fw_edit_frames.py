@@ -3,9 +3,10 @@
 stock renderer via hk_render0 -> ui_edit_render), counts editor draw() calls, stock primitive calls (10028/10138/10264/102aa),
 flips (0x2001478c / buf 0x20014a1c) and framebuffer hashes. Usage: fw_edit_frames.py [build=core7b] [frames=12]"""
 import sys, os, hashlib, subprocess
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 sys.path.insert(0, os.path.dirname(__file__))
 B = sys.argv[1] if len(sys.argv) > 1 else 'core7b'; NF = int(sys.argv[2]) if len(sys.argv) > 2 else 12
-P = '/home/user/mg30/work/fw_patched/%s/' % B
+P = _REPO + '/work/fw_patched/%s/' % B
 import fw_screen as SCR
 from unicorn import UC_HOOK_CODE
 SYM = {l.split()[2]: int(l.split()[0], 16) for l in subprocess.run(['arm-none-eabi-nm', P + 'blob.elf'], capture_output=True,

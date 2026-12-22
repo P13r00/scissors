@@ -4,10 +4,11 @@
 (2) scene change via CC 80 (0/1/2) -> poll g_prof.n[home] until it increments -> time from send to paint seen.
 Usage: ui_latency.py [rounds=6]"""
 import sys, os, time, struct, subprocess
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 sys.path.insert(0, os.path.dirname(__file__)); import mg30_cpu as C, mg30_sysex as SX
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 6
 build = sys.argv[2] if len(sys.argv) > 2 else 'core7d'
-nm = subprocess.run(['arm-none-eabi-nm', '/home/user/mg30/work/fw_patched/%s/blob.elf' % build], capture_output=True, text=True).stdout
+nm = subprocess.run(['arm-none-eabi-nm', _REPO + '/work/fw_patched/%s/blob.elf' % build], capture_output=True, text=True).stdout
 GP = [int(l.split()[0], 16) for l in nm.splitlines() if l.split()[-1] == 'g_prof'][0]
 u = C.Unit(); r32 = lambda a: struct.unpack('<I', u.peek(a, 4))[0]
 t0 = time.time(); r32(GP); rtt = time.time() - t0; print('peek rtt %.1f ms' % (rtt * 1e3))

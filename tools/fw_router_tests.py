@@ -3,9 +3,10 @@
 passthrough (slave not emulated), PATCH level block = passthrough (its level table is boot-filled -> 0 in emulation).
 Usage: fw_router_tests.py [build=router] [--wav]"""
 import sys, os, struct, subprocess, math, time
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 sys.path.insert(0, os.path.dirname(__file__))
 B = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith('-') else 'router'
-P = '/home/user/mg30/work/fw_patched/%s/' % B
+P = _REPO + '/work/fw_patched/%s/' % B
 STOCK_IMG = os.environ.get('MG30_T4_IMAGE')
 from unicorn import UC_HOOK_CODE
 from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_PC, UC_ARM_REG_LR
@@ -32,8 +33,8 @@ def passthru(uc, addr, size, ud):
     uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
 
 def make(patched, order=STOCK, b93=0, route=(0, 0, 0, 0)):
-    os.environ['MG30_T4_IMAGE'] = P + 'master_t4_code.bin' if patched else (STOCK_IMG or '/home/user/mg30/work/fw_1.0.5/master_t4_code.bin')
-    os.environ['MG30_T4_STREAM'] = P + 'stream_t4.bin' if patched else '/home/user/mg30/work/fw_1.0.5/unpacked/stream_t4.bin'
+    os.environ['MG30_T4_IMAGE'] = P + 'master_t4_code.bin' if patched else (STOCK_IMG or _REPO + '/work/fw_1.0.5/master_t4_code.bin')
+    os.environ['MG30_T4_STREAM'] = P + 'stream_t4.bin' if patched else _REPO + '/work/fw_1.0.5/unpacked/stream_t4.bin'
     a = RR.make(order, b93, ON)
     patch_fn = a.r32(0x2000002c + 0x20 + 11 * 0xc + 4) & ~1
     a.uc.hook_add(UC_HOOK_CODE, passthru, begin=patch_fn, end=patch_fn)
@@ -90,7 +91,7 @@ if __name__ == '__main__':
     print('== R4 B = {DLY, RVB}, split before AMP(3), merge after RVB: amp lane || dly+rvb lane (latency comp on B)')
     a = make(True, route=(0x80 | 0x00, 0x11, 0x83, 0x00)); L, R = run(a, x, True)
     check(all(math.isfinite(v) for v in L + R) and rms(L) > 0.01, 'finite, rms %.4f (stock %.4f)' % (rms(L), rms(refL)))
-    if wav: write_wav('/home/user/mg30/work/p7/audio/router_R4_amp_par_dlyrvb.wav', L, R)
+    if wav: write_wav(_REPO + '/work/p7/audio/router_R4_amp_par_dlyrvb.wav', L, R)
 
     print('== R5 switch routing on at 0.1 s and off at 0.3 s: stock fade used, adoption, no NaN/jumps')
     sw = {int(0.1 * SR) // 8: (0x80, 0x11, 0x83, 0x00), int(0.3 * SR) // 8: (0, 0, 0, 0)}
@@ -105,6 +106,6 @@ if __name__ == '__main__':
         on_at, int(0.1 * SR) // 8, off_at, int(0.3 * SR) // 8))
     jump = max(abs(L[i + 1] - L[i]) for i in range(len(L) - 1)); jr = max(abs(refL[i + 1] - refL[i]) for i in range(len(refL) - 1))
     check(jump < 2 * jr + 0.05, 'largest sample step %.3f (stock signal %.3f)' % (jump, jr))
-    if wav: write_wav('/home/user/mg30/work/p7/audio/router_R5_switching.wav', L, R)
+    if wav: write_wav(_REPO + '/work/p7/audio/router_R5_switching.wav', L, R)
     print('router tests: %s (%.0f s)' % ('ALL OK' if not fails else '%d FAILED' % fails, time.time() - t0))
     sys.exit(1 if fails else 0)

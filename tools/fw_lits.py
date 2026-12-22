@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """List pc-relative literal loads (ldr rX,[pc,#]) of a function: address, register, value. Usage: fw_lits.py <entry hex> [..]"""
 import sys, struct
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB
-I = open('/home/user/mg30/work/fw_1.0.5/master_t4_code.bin', 'rb').read()
-T = open('/home/user/mg30/work/fw_1.0.5/ghidra/dec_t4_all.c').read().split('// ===== ')[1:]
+I = open(_REPO + '/work/fw_1.0.5/master_t4_code.bin', 'rb').read()
+T = open(_REPO + '/work/fw_1.0.5/ghidra/dec_t4_all.c').read().split('// ===== ')[1:]
 SIZE = {int(b.split(' ')[2], 16): (int(b.split('\n')[0].split('size ')[1]), b.split(' ')[0]) for b in T}
 md = Cs(CS_ARCH_ARM, CS_MODE_THUMB); md.skipdata = True
 for q in sys.argv[1:]:

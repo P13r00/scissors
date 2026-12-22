@@ -3,7 +3,8 @@
 Scans every halfword for ldr-literal encodings (T1 16-bit and T2 32-bit) -> no disasm desync.
 Usage: fw_litref.py <t3|t4> <value_hex>[,<value_hex>...] [--range lo,hi]"""
 import sys, struct
-W = '/home/user/mg30/work/fw_1.0.5/'
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
+W = _REPO + '/work/fw_1.0.5/'
 d = open(W + {'t3': 'slave_t3_code.bin', 't4': 'master_t4_code.bin'}[sys.argv[1]], 'rb').read()
 vals = [int(v, 16) for v in sys.argv[2].split(',')]
 lo, hi = 0, 0

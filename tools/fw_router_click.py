@@ -3,6 +3,7 @@
 chain, route B={DLY} auto anchors 0 dB toggled on/off; period residual |y[n]-y[n-240]| around each switch vs baseline.
 Usage: fw_router_click.py BUILD [--wav]   (exit 1 if any switch > 3x baseline max)"""
 import sys, os, math
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 sys.path.insert(0, os.path.dirname(__file__))
 import numpy as np
 import fw_router_tests as RT
@@ -39,6 +40,6 @@ for b, rt in sorted(sw.items()):
     bad += es.max() > 0.01
     print('      |err| per ms:', ' '.join('%.3f' % es[8 + k * 48:8 + (k + 1) * 48].max() for k in range(16)))
 if '--wav' in sys.argv:
-    from fw_audio import write_wav; write_wav('/home/user/mg30/work/p9/m2dev/emu_click_%s.wav' % RT.B, L, R)
+    from fw_audio import write_wav; write_wav(_REPO + '/work/p9/m2dev/emu_click_%s.wav' % RT.B, L, R)
 print('click test: %s' % ('OK' if not bad else '%d/%d switches CLICK' % (bad, len(sw))))
 sys.exit(1 if bad else 0)

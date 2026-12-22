@@ -9,7 +9,8 @@ dimension runs along screen y, outer along x.
 Usage: fw_images.py export [outdir]     -> index.tsv + contact sheets bank_{A,B,C}_*.png
        (as a module) Bank(name).image(id) -> (w_x, h_y, pixels[x][y] RGB565 or None = transparent)"""
 import sys, os, struct, zlib
-STREAM = '/home/user/mg30/work/fw_1.0.5/unpacked/stream_t4.bin'
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
+STREAM = _REPO + '/work/fw_1.0.5/unpacked/stream_t4.bin'
 FLASH = 0x60040000
 BANKS = {'A': (0x60d40000, 'u32', False), 'B': (0x605c0000, 'u32', True), 'C': (0x604c0000, 'c12', False)}
 TYPE_BANK = {0: 'A', 1: 'B', 4: 'C'}
@@ -95,7 +96,7 @@ def sheet(bank, ids, path, cell=(120, 90), cols=10):
 
 
 if __name__ == '__main__' and sys.argv[1:2] == ['export']:
-    out = sys.argv[2] if len(sys.argv) > 2 else '/home/user/mg30/work/p9/ui'
+    out = sys.argv[2] if len(sys.argv) > 2 else _REPO + '/work/p9/ui'
     os.makedirs(out, exist_ok=True)
     with open(out + '/index.tsv', 'w') as f:
         f.write('bank\tid\ttype\tmode\tw_x\th_y\tnpal\tsheet\n')

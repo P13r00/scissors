@@ -3,6 +3,7 @@
 (800x480 RGB565 at 0x80000000 + buf*0xbb800, column-major x*0x3c0 + y*2) as PNG, plus the element list.
 Usage: fw_screen.py <page 0..6> [out.png] [build]"""
 import sys, os, struct
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 sys.path.insert(0, os.path.dirname(__file__))
 from fw_images import write_png, rgb
 PAGES = 0x2760c
@@ -13,11 +14,11 @@ def setup(build=None):
     sys.argv[1:] = [build or 'ext']
     import fw_ext_tests as X
     if build:
-        P = '/home/user/mg30/work/fw_patched/%s/' % build
+        P = _REPO + '/work/fw_patched/%s/' % build
         os.environ['MG30_T4_IMAGE'] = P + 'master_t4_code.bin'; os.environ['MG30_T4_STREAM'] = P + 'stream_t4.bin'
     else:
-        os.environ['MG30_T4_IMAGE'] = '/home/user/mg30/work/fw_1.0.5/master_t4_code.bin'
-        os.environ['MG30_T4_STREAM'] = '/home/user/mg30/work/fw_1.0.5/unpacked/stream_t4.bin'
+        os.environ['MG30_T4_IMAGE'] = _REPO + '/work/fw_1.0.5/master_t4_code.bin'
+        os.environ['MG30_T4_STREAM'] = _REPO + '/work/fw_1.0.5/unpacked/stream_t4.bin'
     e = X.setup(); fill_tables(e); return e
 
 
@@ -54,9 +55,9 @@ def elements(e, n=128):
 
 
 if __name__ == '__main__':
-    A = sys.argv[1:]; pg = int(A[0]); out = A[1] if len(A) > 1 else '/home/user/mg30/work/p9/ui/page%d.png' % pg
+    A = sys.argv[1:]; pg = int(A[0]); out = A[1] if len(A) > 1 else _REPO + '/work/p9/ui/page%d.png' % pg
     e = setup(A[2] if len(A) > 2 else None)
-    fn = struct.unpack_from('<I', open(os.environ.get('MG30_T4_IMAGE', '/home/user/mg30/work/fw_1.0.5/master_t4_code.bin'), 'rb').read(), PAGES + 16 * pg + 12)[0]
+    fn = struct.unpack_from('<I', open(os.environ.get('MG30_T4_IMAGE', _REPO + '/work/fw_1.0.5/master_t4_code.bin'), 'rb').read(), PAGES + 16 * pg + 12)[0]
     e.call(fn & ~1, limit=200_000_000)
     b = fb_png(e, out)
     els = elements(e)

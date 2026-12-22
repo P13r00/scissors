@@ -2,7 +2,8 @@
 """Find runs of Thumb code pointers (possibly with stride) in an image + RAM dumps.
 Usage: fw_ptrtables.py <t3|t4> [minrun]"""
 import sys, glob, os, struct
-W='/home/user/mg30/work/fw_1.0.5'; t=sys.argv[1]; minrun=int(sys.argv[2]) if len(sys.argv)>2 else 6
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
+W=_REPO + '/work/fw_1.0.5'; t=sys.argv[1]; minrun=int(sys.argv[2]) if len(sys.argv)>2 else 6
 code=open(f'{W}/{"slave_t3_code.bin" if t=="t3" else "master_t4_code.bin"}','rb').read()
 cend={'t3':0x3a516,'t4':0x30213}[t]
 funcs=set(int(l.split('\t')[0],16) for l in open(f'{W}/ghidra/funcs_{t}.tsv'))

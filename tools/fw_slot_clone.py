@@ -11,12 +11,13 @@ The ctl struct is copied and its window pointers rebased (e.g. +0x14/+0x18 = mod
 
 Usage: fw_slot_clone.py test [TYPE]   -> emulator A/B: original slot vs clone on the same input, bit-exact."""
 import sys, os, struct
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 sys.path.insert(0, os.path.dirname(__file__))
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB
 from fw_build import bl_decode, bl_encode
 
-IMG = open('/home/user/mg30/work/fw_1.0.5/master_t4_code.bin', 'rb').read()
-STREAM = open('/home/user/mg30/work/fw_1.0.5/unpacked/stream_t4.bin', 'rb').read()
+IMG = open(_REPO + '/work/fw_1.0.5/master_t4_code.bin', 'rb').read()
+STREAM = open(_REPO + '/work/fw_1.0.5/unpacked/stream_t4.bin', 'rb').read()
 # extra slot windows [STATIC, weak]: ITCM 0x3e000/0x3f000 + DTCM 0x2002e000/0x2002f000 (firmware.md B6 b)
 XWIN = {6: (0x3e000, 0x2002e000), 7: (0x3f000, 0x2002f000)}
 # SDRAM gap 0x8057e000-0x8066dfff: no pointer references found [STATIC, weak] -> extra work RAM + staging
@@ -46,7 +47,7 @@ def tab_read(a, n):
     if a < 0x40000: return IMG[a:a + n]
     if _DT is None:
         import glob
-        _DT = {int(os.path.basename(f)[4:12], 16): open(f, 'rb').read() for f in glob.glob('/home/user/mg30/work/fw_1.0.5/ram_t4/ram_*.bin')}
+        _DT = {int(os.path.basename(f)[4:12], 16): open(f, 'rb').read() for f in glob.glob(_REPO + '/work/fw_1.0.5/ram_t4/ram_*.bin')}
     for b, d in _DT.items():
         if b <= a and a + n <= b + len(d): return d[a - b:a - b + n]
     raise ValueError('table %#x not in RAM init dumps' % a)

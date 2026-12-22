@@ -2,7 +2,8 @@
 """List every overlay slot's models with a fingerprint of the coefficient (data) page, so the same
 model can be recognised across slots. [STATIC] Usage: fw_models.py [--full]"""
 import struct, hashlib, sys, collections
-W = '/home/user/mg30/work/fw_1.0.5'
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
+W = _REPO + '/work/fw_1.0.5'
 code = open(f'{W}/master_t4_code.bin', 'rb').read()
 dt = open(f'{W}/ram_t4/ram_20000000.bin', 'rb').read()
 st = open(f'{W}/unpacked/stream_t4.bin', 'rb').read()

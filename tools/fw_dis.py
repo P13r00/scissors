@@ -2,8 +2,9 @@
 """Thumb disassembly of an MG-30 code image with literal-pool values resolved.
 Usage: fw_dis.py <t3|t4> <start_hex> <end_hex>"""
 import sys, re, struct
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB
-W = '/home/user/mg30/work/fw_1.0.5/'
+W = _REPO + '/work/fw_1.0.5/'
 d = open(W + {'t3': 'slave_t3_code.bin', 't4': 'master_t4_code.bin'}[sys.argv[1]], 'rb').read()
 a, e = int(sys.argv[2], 16), int(sys.argv[3], 16)
 md = Cs(CS_ARCH_ARM, CS_MODE_THUMB)

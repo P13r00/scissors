@@ -6,12 +6,13 @@ map peripherals as plain RAM, stub I/O (USB/MIDI send, flash, display) and call 
 Usage as library:  from fw_emu import Emu;  e = Emu();  e.call(0x146ee)
 Self-run: fw_emu.py  -> runs the scenario tests (tools/fw_emu_tests.py)."""
 import glob, os, struct
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 from unicorn import Uc, UcError, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS, UC_HOOK_CODE, UC_HOOK_MEM_UNMAPPED, UC_HOOK_INSN_INVALID
 import fw_vfpdp
 from unicorn.arm_const import *
 from unicorn.arm_const import UC_CPU_ARM_CORTEX_M7
 
-W = '/home/user/mg30/work/fw_1.0.5/'
+W = _REPO + '/work/fw_1.0.5/'
 RET = 0xFFF0
 LIVE = 0x20003770          # live scene buffer (CC map live ptrs) [STATIC]
 G18 = 0x20061000           # scratch for *(0x20003688+0x18) global state

@@ -5,10 +5,11 @@ Goal: the emulator counts instructions only; on the unit uncached SDRAM stores/l
 first-load phase (staging + zero-fill inside the audio IRQ) with the steady state and the FEAT_XSLOT-off chain.
 Usage: fw_xslot_memcost.py [build=core6] [blocks=120]"""
 import sys, os, struct
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 B = sys.argv[1] if len(sys.argv) > 1 else 'core6'
 NB = int(sys.argv[2]) if len(sys.argv) > 2 else 120
-sys.argv = [sys.argv[0], B, '/home/user/mg30/backups/presets/20261220_pre_core6_resume.mg30patch',
-            '/home/user/mg30/backups/presets/20261220_pre_core6_resume.tails.bin', str(NB)]
+sys.argv = [sys.argv[0], B, _REPO + '/backups/presets/20261220_pre_core6_resume.mg30patch',
+            _REPO + '/backups/presets/20261220_pre_core6_resume.tails.bin', str(NB)]
 sys.path.insert(0, os.path.dirname(__file__))
 import io, contextlib
 with contextlib.redirect_stdout(io.StringIO()):

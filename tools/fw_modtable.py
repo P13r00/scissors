@@ -4,7 +4,8 @@ A record starts with a code-copy triple {dst<0x40000 (ITCM), src in SDRAM, len<=
 followed by more {dst, src, len} triples; record stride is auto-detected per table.
 Usage: fw_modtable.py [--list]"""
 import struct, sys
-d = open('/home/user/mg30/work/fw_1.0.5/ram_t4/ram_20000000.bin', 'rb').read()
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
+d = open(_REPO + '/work/fw_1.0.5/ram_t4/ram_20000000.bin', 'rb').read()
 def tri(o): return struct.unpack_from('<3I', d, o)
 def is_code(o):
     a, b, l = tri(o)

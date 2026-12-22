@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Generate constant headers for the patch blob (number conversions in Python, CLAUDE.md)."""
 import os
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.realpath(__file__))))   # repository root (no hardcoded paths)
 D = os.path.dirname(os.path.abspath(__file__))
 LEVEL_DB = [0, -1, -2, -3, -4, -5, -6, -8, -10, -12, -15, -18, -24, -30, -40, None]   # 15 = mute
 gains = [0.0 if d is None else 10 ** (d / 20) for d in LEVEL_DB]
@@ -19,7 +20,7 @@ if __name__ == '__main__': print(open(D + '/router.h').read())
 #   overlay blocks); budget = 85 % of the measured period.
 # Source 2 (PROVISIONAL fallback): emulated instr/block (work/p7/cpu_results.txt) x CPI 1.5.
 import re, json, glob
-CPU = '/home/user/mg30/work/p7/cpu_results.txt'
+CPU = _REPO + '/work/p7/cpu_results.txt'
 W_TYPES = ['WAH', 'CMP', 'EFX', 'MOD', 'DLY', 'RVB']     # live chunk block byte = block id (0, 1, 2, 6, 7, 8)
 W_BYTE = {'WAH': 0, 'CMP': 1, 'EFX': 2, 'MOD': 6, 'DLY': 7, 'RVB': 8}
 RESIDENT = 6000          # executor + EQ/GATE/S-R/PATCH: 47.8k whole chain - 41957 overlay sum (firmware.md), rounded up
@@ -38,7 +39,7 @@ def load_weights():
 def sweep_file():
     f = os.environ.get('MG30_SWEEP')
     if f: return f
-    fs = sorted(glob.glob('/home/user/mg30/work/m5/sweep_*.json'))
+    fs = sorted(glob.glob(_REPO + '/work/m5/sweep_*.json'))
     return fs[-1] if fs else None
 def measured(f):
     """-> (weights {type: [cycles]}, resident, budget, note). Raises if the sweep is incomplete."""

@@ -141,6 +141,8 @@ your home directory. From the repository you can also run it as `python3 tools/m
 
 - **Pick a preset** in the preset list on the left (shown cut off above; Tab or ← to get there, or `/` and type `12B`),
   and a scene with `1` `2` `3`.
+- **Click with the mouse, or use the arrow keys.** Click a preset, a scene tab or a cell; click the selected cell again
+  (or press Space) to change it. The mouse wheel scrolls.
 - **Move to any cell and press Space.** The grid shows the whole chain: which lane each block is on, where the lanes
   split and merge, and which footswitch (DOWN / UP / CTRL, short or long press) switches it — a ● means yes.
 - **Below the chain:** lane levels, footswitch modes, expression pedals, the effects loop, the Scissors

@@ -3,10 +3,11 @@
 state arrays (pressed 0x2000354c+k, latch 0x2000356c+k, held ms 0x20014d38+4k); the hooked page-0 call sites are
 called through their veneer stubs, then the whole page-0 handler FUN_240c once. Usage: fw_stomp_tests.py [build]"""
 import sys, os, struct, subprocess
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 sys.path.insert(0, os.path.dirname(__file__))
 B = sys.argv[1] if len(sys.argv) > 1 else 'stomp'
 import fw_ext_tests as X
-X.P = P = '/home/user/mg30/work/fw_patched/%s/' % B
+X.P = P = _REPO + '/work/fw_patched/%s/' % B
 os.environ['MG30_T4_IMAGE'] = P + 'master_t4_code.bin'; os.environ['MG30_T4_STREAM'] = P + 'stream_t4.bin'
 from fw_emu import LIVE, G18
 import mg30ed as ED

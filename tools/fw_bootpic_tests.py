@@ -4,10 +4,11 @@
 completion flag; then the stock boot-screen function FUN_10bb8 with byte 5 = 1 draws flash 0x61b5d000 -> framebuffer
 must equal the uploaded bytes (= pixel order x*480+y confirmed). Usage: fw_bootpic_tests.py [BUILD]"""
 import sys, os, struct
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 sys.path.insert(0, os.path.dirname(__file__))
 B = sys.argv[1] if len(sys.argv) > 1 else None
 if B:
-    P = '/home/user/mg30/work/fw_patched/%s/' % B
+    P = _REPO + '/work/fw_patched/%s/' % B
     os.environ['MG30_T4_IMAGE'] = P + 'master_t4_code.bin'; os.environ['MG30_T4_STREAM'] = P + 'stream_t4.bin'
 import fw_ext_tests as X, mg30_sysex as SX, bootpic as BP
 from unicorn import UC_HOOK_CODE

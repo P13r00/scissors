@@ -3,8 +3,9 @@
 comes back. RE-AMP: sine goes through the chain -> strong. NORMAL: USB playback not routed to the chain -> ~silence.
   usb_probe.py [OUTDIR]   -> prints 'level_db=<x>'"""
 import sys, subprocess, time, wave, numpy as np, os
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 fs, P = 48000, 240
-out = sys.argv[1] if len(sys.argv) > 1 else '/home/user/mg30/work/dev/usbprobe'
+out = sys.argv[1] if len(sys.argv) > 1 else _REPO + '/work/dev/usbprobe'
 os.makedirs(out, exist_ok=True); S = out + '/probe_' + time.strftime('%H%M%S')
 n = int(1.5 * fs); s = 0.1 * np.sin(2 * np.pi * np.arange(n) / P); s[:2400] *= np.linspace(0, 1, 2400); s[-2400:] *= np.linspace(1, 0, 2400)
 x = np.zeros((n, 4)); x[:, 0] = s; x[:, 1] = s

@@ -3,7 +3,8 @@
 NORMAL 0x01, RE-AMP 0x12 [HW] 2026-12-18). Reads the block, changes only that byte, writes it back (op 14 mode 1), reads again.
   usb_mode.py read | normal | reamp      (live)"""
 import sys, os, json, subprocess, time
-T = os.path.dirname(os.path.abspath(__file__)); D = '/home/user/mg30/work/dev/usbmode'; os.makedirs(D, exist_ok=True)
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
+T = os.path.dirname(os.path.abspath(__file__)); D = _REPO + '/work/dev/usbmode'; os.makedirs(D, exist_ok=True)
 PY = sys.executable; VAL = {'normal': 0x01, 'reamp': 0x12}; NAME = {v: k for k, v in VAL.items()}
 def xfer(m, tag):
     f = '%s/%s_%s.syx' % (D, tag, time.strftime('%H%M%S')); open(f, 'wb').write(m)

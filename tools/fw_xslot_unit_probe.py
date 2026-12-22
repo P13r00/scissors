@@ -5,10 +5,11 @@ payload read from the unit (1A scene 0 tail), FEAT_XSLOT on. Reports per-block i
 narrow the trigger.
 Usage: fw_xslot_unit_probe.py [build=core6] [backup.mg30patch] [tails.bin] [blocks=400]"""
 import sys, os, struct
+import os as _os; _REPO = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__)))   # repository root (no hardcoded paths)
 sys.path.insert(0, os.path.dirname(__file__))
 B = sys.argv[1] if len(sys.argv) > 1 else 'core6'
-BK = sys.argv[2] if len(sys.argv) > 2 else '/home/user/mg30/backups/presets/20261220_pre_core6_resume.mg30patch'
-TL = sys.argv[3] if len(sys.argv) > 3 else '/home/user/mg30/backups/presets/20261220_pre_core6_resume.tails.bin'
+BK = sys.argv[2] if len(sys.argv) > 2 else _REPO + '/backups/presets/20261220_pre_core6_resume.mg30patch'
+TL = sys.argv[3] if len(sys.argv) > 3 else _REPO + '/backups/presets/20261220_pre_core6_resume.tails.bin'
 NBLK = int(sys.argv[4]) if len(sys.argv) > 4 else 400
 sys.argv = [sys.argv[0], B]                                       # fw_xslot_tests reads argv[1] = build
 import fw_route_render as RR
