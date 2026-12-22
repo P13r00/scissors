@@ -272,7 +272,7 @@ class UI:
         if EXTRAS and len(xs) < 2: out.append(('set', 'EXTRA SLOTS', ['xadd']))
         out += [('set', 'FEATURES', ['f_' + f for f, _, _ in FEATS[:4]]), ('set', '', ['f_' + f for f, _, _ in FEATS[4:]]),
                 ('set', '', ['f_apply', 'f_save']), ('set', 'BOOT IMAGE', ['bp_logo', 'bp_file', 'bp_off']),
-                ('set', 'BACKUP', ['bk_now', 'bk_restore'])]
+                ('set', 'NAM', ['nam_load', 'nam_list']), ('set', 'BACKUP', ['bk_now', 'bk_restore'])]
         return out
 
     def cell(self):
@@ -307,6 +307,8 @@ class UI:
                 'bp_logo': 'Enter: upload the Scissors logo as boot picture (a few minutes)',
                 'bp_file': 'Enter: upload your own picture as boot picture (path to a PNG/JPG)',
                 'bp_off': 'Enter: back to the NUX logo at power-on',
+                'nam_load': 'Enter: load a NAM A2 capture (.nam) into USER AMP slot 1-10',
+                'nam_list': 'Enter: read the names of the 10 NAM slots from the unit',
                 'bk_now': 'Enter: read all presets (+ IRs, Scissors data) from the unit into a new backup file',
                 'bk_restore': 'Enter: write presets from a backup file back into the unit (safety backup + read-back check)'}.get(c, '') or (
                 'Space: %s %s (then apply now / save as default)' % ('turn off' if self.flags & dict((f, b) for f, b, _ in FEATS)[c[2:]] else 'turn on',
@@ -373,7 +375,8 @@ class UI:
                'e1': 'EXP1 ' + e1, 'e2': 'EXP2 ' + e2, 'srmix': 'return mix ' + ('ON' if d.payload(n, s)[0x58] else 'off'),
                'xadd': '+ add extra slot', 'f_apply': 'apply now', 'f_save': 'save as default',
                'bp_logo': 'Scissors logo', 'bp_file': 'own picture…', 'bp_off': 'NUX logo',
-               'bk_now': 'back up all presets now', 'bk_restore': 'restore presets from a backup…'}
+               'bk_now': 'back up all presets now', 'bk_restore': 'restore presets from a backup…',
+               'nam_load': 'load a .nam into a USER AMP slot…', 'nam_list': 'show the 10 NAM slots'}
         for f, b, t in FEATS: val['f_' + f] = ('✓ ' if self.flags & b else '· ') + t
         for ri, (k, v, cells) in enumerate(rows):
             if k != 'set': continue
@@ -495,6 +498,9 @@ class UI:
                      lambda t: self.bootpic(['--off'] if c == 'bp_off' else []) if t.strip() == 'yes' else self.msg('cancelled'))
         elif c == 'bp_file' and op == 'act':
             self.ask('picture file (PNG/JPG; fitted to 800x480)', '', lambda t: self.bootpic_file(t.strip()))
+        elif c == 'nam_load' and op == 'act':
+            self.ask('.nam file (NAM A2, e.g. from TONE3000)', '', lambda f: self.ask('USER AMP slot (1-10)', '1', lambda sl: self.nam_load(os.path.expanduser(f.strip()), sl.strip())))
+        elif c == 'nam_list' and op == 'act': self.nam_list()
         elif c == 'bk_now' and op == 'act': self.backup()
         elif c == 'bk_restore' and op == 'act':
             nb = newest(BK + '*.mg30patch') or ''
@@ -526,6 +532,33 @@ class UI:
 
     def read_flags(self, r):
         self.flags = r[1] | (r[4] << 7 if len(r) > 4 else 0); self.flags_known = True
+
+    def nam_load(self, f, sl):
+        import mg30_nam as NM
+        if not os.path.isfile(f): return self.msg('no such file: %s' % f, A_RED)
+        if not sl.isdigit() or not 1 <= int(sl) <= 10: return self.msg('NAM slots are 1..10', A_RED)
+        try: ms, n, name = NM.load_msgs(f, int(sl) - 1)
+        except SystemExit as e: return self.msg(str(e), A_RED)
+        if not self.live: return self.msg('DRY-RUN: %s -> USER AMP %s (%d weights, %d messages); LIVE with l' % (name[:32], sl, n, len(ms)), A_DIM)
+        def go(t):
+            if t.strip() != 'yes': return self.msg('cancelled')
+            f2, rx, out = send(ms, 'tui_nam', True, self.port)
+            ok = sum(1 for r in rx if r[:6] == b'\xf0\x43\x58\x70\x58\x03') >= len(ms)
+            if ok:
+                wb, _ = NM.lite_weights(f); same = NM.read_item(int(sl) - 1, self.port) == wb + bytes(NM.ITEM - len(wb))
+                return self.msg('NAM %s -> USER AMP %s: %s' % (name[:32], sl, 'done, read-back identical' if same else 'READ-BACK DIFFERS — load again'), A_GRN if same else A_RED)
+            self.msg('NAM %s -> USER AMP %s: not confirmed (%s)' % (name[:32], sl, out), A_RED)
+        self.ask('replace USER AMP %s with %s. Type yes' % (sl, name[:32]), '', go)
+
+    def nam_list(self):
+        if not self.live: return self.msg('reading the NAM slots needs LIVE (l)', A_YEL)
+        import mg30_nam as NM
+        f, rx, out = send(NM.list_msgs(), 'tui_namlist', True, self.port)
+        names = {}
+        for r in rx:
+            if r[:6] == b'\xf0\x43\x58\x70\x58\x02':
+                s, sub, rec = NM.parse_reply(r); names[s] = rec[:32].split(b'\0')[0].decode('ascii', 'replace') or '-'
+        self.msg('NAM: ' + '  '.join('%d %s' % (s + 1, names.get(s, '?')) for s in range(10)) if names else 'no reply (%s)' % out)
 
     def restore_ask(self, f, presets):
         import mg30_backup as MB

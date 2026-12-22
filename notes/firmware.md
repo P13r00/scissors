@@ -604,3 +604,10 @@ Budget: 600 MHz / (48 kHz / 8) = 100 000 cycles per 8-sample block. Counts are i
   (preview / level match?) `[HYPOTHESIS]`; the device payload + SysEx op are NOT found yet.
 - Device: slave (RT1176) has 10 NAM slots (AMP ids 0x36..0x3f, "USER AMP"), weights SDRAM 0x80760000 + n*0x2000.
 - Next: USB capture of one QuickTone NAM upload (VM) -> op + payload; compare payload with the .nam weights (json).
+- **2026-12-22 SOLVED `[HW]`** (capture captures/20261222_nam_upload_5150.pcapng + firmware 0xb672/0xb768/FUN_6b2c):
+  op 0x58, 7-bit LSB-first bitstream body {kind 0, slot 0..9, sub, type, u32 off, u32 total, data}; write sub 3 =
+  128-B record (name 32 B | 03 01 | f32 1.0 @52 | 5x50 @100), write sub 1 type 3 = 8 KiB item = NAM A2 **Lite submodel
+  weights as float32 LE**, zero-padded, 136-B pieces (first piece sent twice by QuickTone); read sub 4 = record,
+  read sub 0 = 8 KiB item. tools/mg30_nam.py regenerates both QuickTone uploads byte-identically; own upload of
+  "5150 Red + TS9" to slot 3 confirmed, read-back of slots 1/2/3 == the files' Lite weights `[HW]`.
+  QuickTone works with the Scissors firmware `[HW]`.

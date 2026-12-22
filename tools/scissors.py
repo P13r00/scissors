@@ -5,6 +5,8 @@
   scissors patch OFFICIAL.bin   make the Scissors firmware from NUX's official update file
   scissors flash FILE.bin       flash a firmware file (Linux; on Windows/macOS use NUX's Device Updater)
   scissors bootpic [PICTURE]    boot picture: Scissors logo or your own picture (add --live --yes to upload; --off = NUX logo)
+  scissors nam FILE.nam SLOT    load a NAM A2 capture into USER AMP slot 1-10 (add --live; --name TEXT)
+  scissors nam list --live      show what is in the 10 NAM slots
   scissors backup               read all presets from the MG-30 into a backup file
   scissors restore BACKUP [P]   write presets back from a backup (P = all or e.g. 1A,2B; add --live --yes)
   scissors status               is the MG-30 connected, which Scissors features are on
@@ -45,6 +47,9 @@ def main():
     if cmd == 'backup':
         import mg30_backup as MB
         out, miss = MB.full_backup(rest[0] if rest else None); print('backup ->', out, '| missing parts:', len(miss)); return
+    if cmd == 'nam':
+        if not rest: sys.exit('usage: scissors nam FILE.nam SLOT [--name TEXT] [--live]  |  scissors nam list --live')
+        return run('mg30_nam', (['list'] + rest[1:]) if rest[0] == 'list' else (['load'] + rest))
     if cmd == 'restore':
         if not rest: sys.exit('usage: scissors restore BACKUP.mg30patch [all | 1A,2B,...] [--live --yes]')
         import mg30_backup as MB

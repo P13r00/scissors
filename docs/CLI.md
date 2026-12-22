@@ -240,3 +240,18 @@ QuickTone's import does (including each preset's user IR), writes the Scissors d
 `.tails.bin` next to it, then **reads everything back** and reports whether the restored presets match.
 The backup files are in QuickTone's format, so QuickTone can import them too.
 In the editor: the **BACKUP** row (*back up all presets now*, *restore presets from a backup…*).
+
+## NAM captures (USER AMP slots)
+
+```
+scissors nam list --live                          # what is in the 10 USER AMP slots
+scissors nam MyAmp.nam 3                          # dry run: checks the file
+scissors nam MyAmp.nam 3 --live                   # load it into USER AMP 3, then read it back and compare
+scissors nam MyAmp.nam 3 --name "My 5150" --live  # own display name (max 32 characters)
+```
+
+(From the repository: `python3 tools/mg30_nam.py load FILE SLOT [--live]` / `python3 tools/mg30_nam.py list --live`.)
+The MG-30 runs **NAM A2** captures (`.nam` files whose architecture is *SlimmableContainer*); it uses their *Lite*
+part. Older (A1) files are refused with a message. Free A2 captures: [TONE3000](https://www.tone3000.com), filter A2.
+Loading replaces what is in that slot. In the pedal, pick the model in the AMP block as USER AMP 1–10.
+In the editor: the **NAM** row.

@@ -35,6 +35,11 @@ no computer needed while you play.
   [Editing from your computer](#editing-from-your-computer-the-scissors-editor).
 - **Your own boot picture.** The Scissors logo by default, or any picture you like.
 
+**NAM & backups (from your computer)**
+- **Load NAM captures** into the pedal's 10 USER AMP slots — no QuickTone needed. Use NAM **A2** files (e.g. from
+  [TONE3000](https://www.tone3000.com) with the A2 filter); every upload is read back and checked.
+- **Back up and restore** all presets with their IRs.
+
 **Safety**
 - **Escape hatch.** Hold **CTRL** while switching the pedal on, and it starts as a completely stock MG-30 for that session.
 
@@ -138,6 +143,7 @@ your home directory. From the repository you can also run it as `python3 tools/m
   split and merge, and which footswitch (DOWN / UP / CTRL, short or long press) switches it — a ● means yes.
 - **Below the chain:** lane levels, footswitch modes, expression pedals, the effects loop, the Scissors
   **features** on/off, and the **boot picture** (Scissors logo, your own picture, or back to the NUX logo).
+- **NAM:** the NAM row loads a `.nam` into a USER AMP slot (1–10) and shows what is in the 10 slots.
 - **Backups:** the BACKUP row saves all presets (with their IRs) and restores them later — the whole bank or just a
   few presets — with a safety backup first and a read-back check after.
 - **Nothing reaches the pedal by accident.** The editor starts in *dry-run*; press `l` and type `live` to connect,
@@ -157,6 +163,7 @@ python3 tools/mg30ed.py feat --live                                 # which Scis
 python3 tools/mg30ed.py stomp 5 L=DLY,RVB M=MOD C=AMP --live        # stomp lists for preset 2B
 python3 tools/mg30ed.py exp 5 0 e1=DLY.1:0-100 --live               # 2B, scene 1: EXP 1 -> delay level
 python3 tools/bootpic.py my_picture.png --live --yes                # your own boot picture
+python3 tools/mg30_nam.py load 5150.nam 3 --live                    # NAM capture into USER AMP 3
 ```
 
 Presets are numbered 0–127 (1A = 0, 2B = 5) and scenes 0–2. All commands: **[CLI reference](docs/CLI.md)**.
