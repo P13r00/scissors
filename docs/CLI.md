@@ -195,3 +195,32 @@ A firmware flash erases the picture. `tools/dev.py postflash` puts the Scissors 
 ## Not in this release
 
 Developer commands (peek, dumpram, lat, xinfo, budget) are not covered here; extra slots and spillover are not in this release.
+
+## The terminal editor (mg30tui)
+
+A full-screen editor in the terminal that shows a preset the way the pedal does and lets you change it with the arrow
+keys — no command syntax to remember.
+
+    python3 tools/mg30tui.py
+
+- Left: the preset list (Tab or Left to get there, Up/Down to choose; `/` jumps to a preset, e.g. `12B`).
+- Middle: the chain of the selected scene (`1` `2` `3` or `[` `]` switch scenes). Per block: LANE (A/B), SPLIT/MERGE
+  marks, the DOWN/UP/CTRL stomp lists and the long-press lists — move to a cell and press **Space**.
+- Below: CPU estimate, ROUTING levels, SWITCHES modes, EXP PEDALS, S/R LOOP, **FEATURES** (Space toggles a feature,
+  then *apply now* or *save as default*) and **BOOT IMAGE** (Scissors logo, your own picture, or back to the NUX logo).
+- The bottom line always says what Space will do. `?` shows all keys.
+
+It starts in **DRY-RUN**: edits are collected and `w` only writes the message files. Press `l` and type `live` to talk
+to the unit, then:
+
+| Key | Does |
+|---|---|
+| `i` | read the unit: firmware info and which features are on |
+| `r` | read the selected preset's Scissors data from the unit |
+| `b` | back up all presets (do this before storing anything) |
+| `w` | send the edits of the selected preset (stomp/EXP/S-R are stored; routing goes to the edit buffer — SAVE on the pedal) |
+| `u` | undo the unsent edits of the selected preset |
+| `q` | quit (asks if edits are unsent) |
+
+Storing needs a backup from the same day and a typed `yes`. The editor reads the presets from the newest backup file
+(`--from FILE` to choose another).

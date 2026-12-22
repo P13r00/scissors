@@ -216,9 +216,9 @@ static void chain_page(int buf) {
     /* EXTRA 1 / 2: type chip (block colour, name as in the diagram), model, anchor, ON/OFF */
     const u8 *pl = ext_payload_current();
     for (int n = 0; n < 2; n++) {
+        if (!xslot_eval) break;                         /* beta: xslot not linked -> no EXTRA rows, S/R MODE moves up */
         int r = 5 + n, f0 = F_X1 + 4 * n, sel = c >= f0 && c < f0 + 4; const u8 *d = xdesc(n);
         row_bg(r, sel, buf); put(t, "EXTRA "); num(t + 6, n + 1); label(r, t, C_DIM, sel, buf);
-        if (!xslot_eval) { value(r, XVAL, "not in this firmware", C_MUTED, sel, buf); continue; }   /* beta: xslot not linked */
         int y = ROW0 + r * ROWH, x = XVAL, xs[4] = { 0 }, xe[4] = { 0 };
         if (!g_extra_type(pl, n)) {
             xs[0] = x; xe[0] = value(r, x, "OFF", C_MUTED, sel, buf);
@@ -235,10 +235,10 @@ static void chain_page(int buf) {
         if (sel && xe[c - f0] > xs[c - f0]) g_rect(xs[c - f0], y + ROWH - 4, xe[c - f0] - xs[c - f0], 3, C_CYAN, buf);
     }
     /* F7 S/R MODE (per scene): LOOP = stock, MIX = chain passes dry, RETURN added */
-    int sm = pl && (pl[PL_SRMIX] & 1), son = feat_on(FEAT_SRMIX), sel7 = c == F_SR;
-    row_bg(7, sel7, buf); label(7, "S/R MODE", C_DIM, sel7, buf);
-    int x7 = value(7, XVAL, sm ? "MIX" : "LOOP", sm ? (son ? C_ON : C_WARN) : C_MUTED, sel7, buf);
-    g_text(x7 + 14, ROW0 + 7 * ROWH + 8, FONT_S, !son ? "flag srmix off: stock loop" : sm ? "dry passes, RETURN added" : "stock send/return loop",
+    int sm = pl && (pl[PL_SRMIX] & 1), son = feat_on(FEAT_SRMIX), sel7 = c == F_SR, r7 = xslot_eval ? 7 : 5;
+    row_bg(r7, sel7, buf); label(r7, "S/R MODE", C_DIM, sel7, buf);
+    int x7 = value(r7, XVAL, sm ? "MIX" : "LOOP", sm ? (son ? C_ON : C_WARN) : C_MUTED, sel7, buf);
+    g_text(x7 + 14, ROW0 + r7 * ROWH + 8, FONT_S, !son ? "flag srmix off: stock loop" : sm ? "dry passes, RETURN added" : "stock send/return loop",
            C_MUTED, sel7 ? C_ROW : C_BLACK, buf);
 }
 

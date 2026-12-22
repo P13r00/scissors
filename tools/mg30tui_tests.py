@@ -3,6 +3,7 @@
 import sys, os, glob, struct
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mg30tui as T, mg30ed as E
+T.EXTRAS = True                                   # these tests cover the extra-slot rows too (dev builds)
 
 ok = 0
 def check(c, what):

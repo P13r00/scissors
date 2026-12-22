@@ -98,6 +98,9 @@ python3 tools/mg30ed.py exp 5 0 e1=DLY.1:0-100 --live               # 2B, scene 
 python3 tools/bootpic.py my_picture.png --live --yes                # your own boot picture
 ```
 
+Prefer arrow keys to commands? **`python3 tools/mg30tui.py`** opens a full-screen terminal editor: the chain,
+the stomp lists, routing, EXP, the Scissors features and the boot picture on one screen, Space to change a cell.
+
 Presets are numbered 0–127 (1A = 0, 2B = 5) and scenes 0–2. All commands and examples:
 **[CLI reference](docs/CLI.md)**.
 

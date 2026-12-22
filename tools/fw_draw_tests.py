@@ -50,6 +50,7 @@ ref, _ = seq(REF, False); new, shown = seq(NEW, True)
 import subprocess
 _sy = lambda b: subprocess.run(['arm-none-eabi-nm', '/home/user/mg30/work/fw_patched/%s/blob.elf' % b], capture_output=True, text=True).stdout
 FOOT = ('ed_take_key' in _sy(NEW)) != ('ed_take_key' in _sy(REF))
+NOXS = (' xslot_prepare' in _sy(REF)) and (' xslot_prepare' not in _sy(NEW))   # beta: no CPU meter, EXTRA rows 'not in this firmware'
 fails = 0
 print('== core7d drawing: %s vs reference %s (shown frame after each action)' % (NEW, REF))
 for (t, h0, s0, f0), (t1, h1, s1, f1) in zip(ref, new):
@@ -58,6 +59,12 @@ for (t, h0, s0, f0), (t1, h1, s1, f1) in zip(ref, new):
         import numpy as np                                    # core7d hint text (big knob) vs core7c: footer band only
         a = np.frombuffer(f0, '<u2').reshape(800, 480); b = np.frombuffer(f1, '<u2').reshape(800, 480)
         if (a[:, :446] == b[:, :446]).all() and (a[600:, 446:] == b[600:, 446:]).all(): ok = True; note = ' (footer hint differs: input map)'
+    if not ok and s1 and NOXS and t.startswith(('edit', 'cursor', 'routing', 'level', 'lane', 'page', 'btn', 'exp')):
+        import numpy as np                                    # allowed: CPU meter (x>=540, y<45) + EXTRA rows (y 346..405, x>=240)
+        a = np.frombuffer(f0, '<u2').reshape(800, 480).copy(); b = np.frombuffer(f1, '<u2').reshape(800, 480).copy()
+        for m in (a, b): m[540:, :45] = 0; m[:, 346:436] = 0   # rows 5..7: EXTRA hidden, S/R MODE moved up
+        if FOOT: a[:, 446:] = b[:, 446:] = 0
+        if (a == b).all(): ok = True; note = ' (no xslot: CPU meter / EXTRA rows differ, as intended)'
     if not ok:
         fails += 1
         import numpy as np

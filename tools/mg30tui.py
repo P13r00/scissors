@@ -22,6 +22,11 @@ BK = ROOT + 'backups/presets/'
 TL = 0x72                       # tail size (header 4 B + payload)
 SECTIONS = {'stomp': (0x00, 8), 'x1': (0x08, 24), 'x2': (0x20, 24), 'long': (0x38, 5), 'exp': (0x40, 24), 'srmix': (0x58, 1)}
 XS_CODE = {v[0]: k for k, v in E.XS_TYPES.items()}
+EXTRAS = '--extras' in sys.argv     # extra slots (xslot) are not in Scissors v0.1.0-beta.1: hidden unless --extras (dev builds)
+FEATS = [('ui', 1, 'status line'), ('edit', 2, 'editor'), ('home', 8, 'main page'), ('theme', 16, 'colours'),
+         ('stomp2', 64, 'stomp+'), ('exp', 128, 'EXP map'), ('srmix', 256, 'S/R mix'), ('move9', 512, 'move select')]
+FEAT_DEFAULT = 0x3db               # Scissors v0.1.0-beta.1 built-in default (all eight)
+PYSYS = '/usr/bin/python3'         # bootpic.py needs Pillow (system python)
 STATUS = ['NONE', 'VALID', 'STALE']
 HELP = """\
  Works like a spreadsheet: move to a cell, press Space. The bottom line says what Space will do.
@@ -122,6 +127,7 @@ class Doc:
         return bytes([c[131], c[132], c[133], c[135]])
 
     def extras(self, n, s):
+        if not EXTRAS: return []
         pl, out = self.payload(n, s), []
         for i, off in enumerate(E.PL_X):
             code, m, anc = pl[off], pl[off + 1], pl[off + 2]
@@ -232,6 +238,7 @@ class UI:
         self.n, self.s = (0 if 0 in doc.recs else min(doc.recs)), 0
         self.row, self.col, self.focus, self.top = 0, 0, 'grid', 0
         self.live, self.help, self.log, self.prompt, self.quit = False, False, [], None, False
+        self.flags, self.flags_known = FEAT_DEFAULT, False   # unit feature flags (read with i in LIVE)
         self.msg('source %s, tails %s' % (os.path.basename(doc.src), os.path.basename(doc.tails_src) if doc.tails_src else 'none (all NONE)'))
 
     def msg(self, s, a=A_NORM):
@@ -251,7 +258,9 @@ class UI:
         out += [('x', x, ['extra']) for x in xs if x['slot'] not in placed]
         out += [('set', 'ROUTING', ['route_on', 'levelA', 'levelB']), ('set', 'SWITCHES', ['ctrl', 'down', 'up', 'longt']),
                 ('set', 'EXP PEDALS', ['e1', 'e2']), ('set', 'S/R LOOP', ['srmix'])]
-        if len(xs) < 2: out.append(('set', 'EXTRA SLOTS', ['xadd']))
+        if EXTRAS and len(xs) < 2: out.append(('set', 'EXTRA SLOTS', ['xadd']))
+        out += [('set', 'FEATURES', ['f_' + f for f, _, _ in FEATS[:4]]), ('set', '', ['f_' + f for f, _, _ in FEATS[4:]]),
+                ('set', '', ['f_apply', 'f_save']), ('set', 'BOOT IMAGE', ['bp_logo', 'bp_file', 'bp_off'])]
         return out
 
     def cell(self):
@@ -280,7 +289,14 @@ class UI:
                 'longt': '+/-: long-press time 50 ms steps  ·  Enter: type ms',
                 'e1': 'Enter: edit EXP1 targets (e.g. DLY.3:0-99,router.blend:0-100 or off)',
                 'e2': 'Enter: edit EXP2 targets (e.g. RVB.2:20-80 or off)',
-                'srmix': 'Space: S/R return mix on/off', 'xadd': 'Enter: add an extra slot (TYPE:model@after-block)'}.get(c, '')
+                'srmix': 'Space: S/R return mix on/off', 'xadd': 'Enter: add an extra slot (TYPE:model@after-block)',
+                'f_apply': 'Enter: switch the unit to these features now (until power-off)',
+                'f_save': 'Enter: switch now AND keep them as the power-on default (stored write, backup first)',
+                'bp_logo': 'Enter: upload the Scissors logo as boot picture (a few minutes)',
+                'bp_file': 'Enter: upload your own picture as boot picture (path to a PNG/JPG)',
+                'bp_off': 'Enter: back to the NUX logo at power-on'}.get(c, '') or (
+                'Space: %s %s (then apply now / save as default)' % ('turn off' if self.flags & dict((f, b) for f, b, _ in FEATS)[c[2:]] else 'turn on',
+                dict((f, t) for f, _, t in FEATS)[c[2:]]) if c.startswith('f_') else '')
 
     # ------------------------------------------------------------ drawing
     def draw(self, cv):
@@ -341,10 +357,12 @@ class UI:
                'ctrl': 'CTRL ' + CTRL_CYCLE[st['ctrl']] if st['ctrl'] < 3 else 'CTRL ?', 'down': 'DOWN ' + ('toggle', 'momentary')[st['down'] & 1],
                'up': 'UP ' + ('toggle', 'momentary')[st['up'] & 1], 'longt': 'long press %d ms' % (st['longt'] or 600),
                'e1': 'EXP1 ' + e1, 'e2': 'EXP2 ' + e2, 'srmix': 'return mix ' + ('ON' if d.payload(n, s)[0x58] else 'off'),
-               'xadd': '+ add extra slot'}
+               'xadd': '+ add extra slot', 'f_apply': 'apply now', 'f_save': 'save as default',
+               'bp_logo': 'Scissors logo', 'bp_file': 'own picture…', 'bp_off': 'NUX logo'}
+        for f, b, t in FEATS: val['f_' + f] = ('✓ ' if self.flags & b else '· ') + t
         for ri, (k, v, cells) in enumerate(rows):
             if k != 'set': continue
-            cv.put(y, x0, v, A_BOLD); x = x0 + 12
+            cv.put(y, x0, v or ('  (unit: %s)' % ('read' if self.flags_known else 'not read, i') if cells[0] == 'f_apply' else ''), A_BOLD if v else A_DIM); x = x0 + 12 + (12 if cells[0] == 'f_apply' else 0)
             for ci, f in enumerate(cells):
                 t = '[ %s ]' % val[f]; here = self.focus == 'grid' and ri == self.row and ci == min(self.col, len(cells) - 1)
                 cv.put(y, x, t, A_REV if here else (A_DIM if f in ('levelA', 'levelB') and not on else A_NORM)); x += len(t) + 2
@@ -446,9 +464,57 @@ class UI:
         elif c in ('e1', 'e2') and op == 'act':
             self.ask('EXP%s targets (BLOCK.param:min-max, router.blend|a|b:min-max, live.0xNN:min-max; max 3; off)' % c[1],
                      d.exp(n, s)[int(c[1]) - 1], lambda t: self.apply_exp('%s=%s' % (c, t.strip())))
+        elif c.startswith('f_') and c[2:] in dict((f, b) for f, b, _ in FEATS) and op == 'act':
+            self.flags ^= dict((f, b) for f, b, _ in FEATS)[c[2:]]
+            self.msg('features (not sent yet): %s' % (','.join(f for f, b, _ in FEATS if self.flags & b) or 'none'))
+        elif c == 'f_apply' and op == 'act': self.apply_flags(False)
+        elif c == 'f_save' and op == 'act':
+            if not self.live: return self.apply_flags(True)
+            self.ask('store features %s as the power-on default (preset 127 tail; dev.py takes a backup). Type yes'
+                     % (','.join(f for f, b, _ in FEATS if self.flags & b) or 'none'), '',
+                     lambda t: self.apply_flags(True) if t.strip() == 'yes' else self.msg('cancelled'))
+        elif c in ('bp_logo', 'bp_off') and op == 'act':
+            if not self.live: return self.bootpic(['--off'] if c == 'bp_off' else [])
+            self.ask('%s: about 6000 messages, a few minutes, the unit shows a progress page. Type yes'
+                     % ('NUX logo at power-on' if c == 'bp_off' else 'upload the Scissors logo'), '',
+                     lambda t: self.bootpic(['--off'] if c == 'bp_off' else []) if t.strip() == 'yes' else self.msg('cancelled'))
+        elif c == 'bp_file' and op == 'act':
+            self.ask('picture file (PNG/JPG; fitted to 800x480)', '', lambda t: self.bootpic_file(t.strip()))
         elif c == 'srmix' and op == 'act':
             v2 = 0 if d.payload(n, s)[0x58] else 1
             d.set_section(n, s, 'srmix', bytes([v2])); self.msg('scene %d S/R return mix: %s' % (s + 1, 'ON' if v2 else 'off'))
+
+    def apply_flags(self, save):
+        names = ','.join(f for f, b, _ in FEATS if self.flags & b) or 'none'
+        if not self.live:
+            return self.msg('DRY-RUN: would send feat %s%s (switch to LIVE with l)' % (names, ' --save' if save else ''), A_DIM)
+        if save:
+            r = subprocess.run([sys.executable, os.path.dirname(os.path.abspath(__file__)) + '/dev.py', 'feat', names, '--save'],
+                               capture_output=True, text=True)
+            out = (r.stdout + r.stderr).strip().splitlines(); self.msg(out[-1] if out else 'rc %d' % r.returncode, A_GRN if r.returncode == 0 else A_RED)
+            if r.returncode == 0: self.flags_known = True
+            return
+        f, rx, out = send([E.m5a(1, 10, [self.flags & 127, self.flags >> 7 & 127])], 'tui_feat', True, self.port)
+        rr = [r for r in E.replies(rx, 10) if r[0] != 0x7F]
+        if not rr: return self.msg('no reply to feat (%s)' % out, A_RED)
+        self.read_flags(rr[-1]); self.msg('features now: %s (until power-off)' % names, A_GRN)
+
+    def read_flags(self, r):
+        self.flags = r[1] | (r[4] << 7 if len(r) > 4 else 0); self.flags_known = True
+
+    def bootpic(self, extra):
+        cmd = [PYSYS, os.path.dirname(os.path.abspath(__file__)) + '/bootpic.py'] + extra + (['--live', '--yes'] if self.live else [])
+        if self.live: self.msg('boot picture upload running (a few minutes) ...')
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        out = (r.stdout + r.stderr).strip().splitlines()
+        for line in out[-2:]: self.msg(line, A_GRN if r.returncode == 0 else A_RED)
+
+    def bootpic_file(self, path):
+        path = os.path.expanduser(path)
+        if not os.path.isfile(path): return self.msg('no such file: %s' % path, A_RED)
+        if not self.live: return self.bootpic([path])
+        self.ask('upload %s as boot picture (a few minutes). Type yes' % os.path.basename(path), '',
+                 lambda t: self.bootpic([path]) if t.strip() == 'yes' else self.msg('cancelled'))
 
     def set_longt(self, ms):
         ms = max(100, min(2550, ms // 10 * 10)); st = self.d.stomp(self.n, self.s)
@@ -517,10 +583,13 @@ class UI:
 
     def info(self):
         if not self.live: return self.msg('i asks the unit: switch to LIVE first (l)', A_YEL)
-        f, rx, out = send([E.m5a(0, 0), E.m5a(0, 6)], 'tui_info', True, self.port)
+        f, rx, out = send([E.m5a(0, 0), E.m5a(0, 6), E.m5a(1, 10, [0x7f])], 'tui_info', True, self.port)
+        for r in E.replies(rx, 10):
+            if r[0] != 0x7F: self.read_flags(r); self.msg('features on the unit: %s' % (','.join(f for f, b, _ in FEATS if self.flags & b) or 'none'))
         for r in E.replies(rx, 0):
             if r[0] == 0: self.msg('blob v%d features %#x ext v%d amp_lat %d preset %d scene %d' % (r[1], r[2] | r[3] << 7, r[4], r[5] << 7 | r[6], r[7], r[8]))
-        for r in E.replies(rx, 6): self.msg(E.describe_xinfo(r))
+        for r in E.replies(rx, 6):
+            if EXTRAS: self.msg(E.describe_xinfo(r))
         if not rx: self.msg('no reply (%s) — stock firmware or unit not connected?' % out, A_RED)
 
     def backup(self):
