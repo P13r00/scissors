@@ -57,3 +57,17 @@ muted until the amp path runs; harness now opens it. (2) My attempt-3 crossfade 
 cos(pi/2)=6e-17). Now: IR 1 peak 0.38 @7, IR 9 peak 0.16 @12, decaying, finite; IR off = passthrough. Not yet validated against
 HW or against bank IR ⊗ the stage's two 3-coef filter sections (DC-block-like 0.9987/-0.9987/-0.9974, LP-like 0.292/0.292/-0.415);
 table shape still assumed (sin/cos). Next if wanted: model those filters and compare, then one [HW] cab-only recording.
+
+## 2026-12-22 IR import gain (QuickTone WAV -> user IR level) — 3 approaches failed
+Known `[HW capture]` (captures/20261222_ir_import_mesa.pcapng, 20261222_ir_import_tests.pcapng): device IR = g * reverse(first
+2048 samples of the WAV) as float32 (op 0x6a, 64x128 B, addr7(slot, off, 2)); side block = 600 x u16 display curve,
+max always 305 (op 0x6b, 10x128 B). g is level-normalising (x0.5 input -> 2g), ignores samples beyond 2048, takes the
+first 2048 without peak alignment. g: mesa 0.281932, half 0.563864, +100 zeros 0.281204, 2048-only 0.281932,
+synthetic noise (peak 0.8) 0.875644.
+Failed: (1) linear metrics of the 2048 segment (peak, rms, sum|x|, energy, max|H|, mean/rms|H| in bands, |H(1k)|);
+(2) max of fractional-octave smoothed |H| (N 2048..8192, 1/24..1 oct, mag/pow/dB, several ranges); (3) nonlinear
+(cumsum/step response, |sum|, self-convolution). t2 metric is +0.26% vs original although it has less content ->
+time-dependent weighting/window inside QuickTone.
+Workaround (engineering, not exact): g = 10^(-11/20) / peak -> mesa-family within 0.02 dB; noise case +7.9 dB off.
+Next (different method, written before trying): static RE of QuickTone's import path — xref from the op 0x6a sender
+(build of F0 43 58 70 6A 01) back to the WAV->float conversion; decompile that function.

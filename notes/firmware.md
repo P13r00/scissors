@@ -611,3 +611,16 @@ Budget: 600 MHz / (48 kHz / 8) = 100 000 cycles per 8-sample block. Counts are i
   read sub 0 = 8 KiB item. tools/mg30_nam.py regenerates both QuickTone uploads byte-identically; own upload of
   "5150 Red + TS9" to slot 3 confirmed, read-back of slots 1/2/3 == the files' Lite weights `[HW]`.
   QuickTone works with the Scissors firmware `[HW]`.
+
+## User IR import (QuickTone COLLECTION) — SOLVED 2026-12-22 `[HW]` + `[STATIC]`
+- QuickTone FUN_004ac350: WAV -> 48 kHz/24-bit mono (FUN_00afe6d0, 48000.0f, 24, 1) -> first 2048 samples ->
+  FUN_004aa290: gain g = 10^(-(log10 sqrt max|X|^2 + log10 sqrt min|X|^2)/2) over bins 136..1023 of a 16384-point FFT
+  (= 1/sqrt(max|X|*min|X|), 398 Hz..3 kHz) — exact (0.0000 dB) on 5 captures -> reversed float32 -> FUN_004ac610 op 0x6a
+  (64 x 128 B, addr7(slot, off, 2)); display curve FUN_005657a0 (600 log columns, peak-hold, height 305) -> FUN_004ac950
+  op 0x6b (1200 B + 80 pad, addr7(slot, off, 1)). tools/mg30_ir.py: IR data within 1.5e-5 rel (max 0.00013 dB) of
+  QuickTone's on all 5 captures; display curve approximated (~5 % of full scale; display only `[HYPOTHESIS]`).
+- Selecting a COLLECTION slot for the current preset: CC 9 = 25 (CAB model COLLECTION), CC 66 = slot-1 `[HW]`
+  (the pedal's own selector did not offer it, owner 12-22).
+- `[HW]` 12-22: read-back of QuickTone's slot 1 == our conversion (3e-6 dB); own upload to slot 6, read-back identical;
+  A/B by CC 66 switching slot 1 <-> 6 while playing: identical (owner), noise test slot audibly different.
+- Hang/stuck note in stuck.md resolved by the static RE (gain rule).

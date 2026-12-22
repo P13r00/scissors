@@ -255,3 +255,17 @@ The MG-30 runs **NAM A2** captures (`.nam` files whose architecture is *Slimmabl
 part. Older (A1) files are refused with a message. Free A2 captures: [TONE3000](https://www.tone3000.com), filter A2.
 Loading replaces what is in that slot. In the pedal, pick the model in the AMP block as USER AMP 1–10.
 In the editor: the **NAM** row.
+
+## Cab IRs (COLLECTION slots)
+
+```
+scissors ir MyCab.wav 6                 # dry run: shows the conversion (length, level)
+scissors ir MyCab.wav 6 --live          # load it into COLLECTION slot 6, read it back and compare
+scissors ir select 6 --live             # the current preset's CAB block uses COLLECTION slot 6
+scissors ir read 6 --live               # check what is in slot 6
+```
+
+(From the repository: `python3 tools/mg30_ir.py load|select|read …`.)
+Any WAV works (16/24/32-bit, float, mono or stereo, any sample rate). It is converted the way QuickTone does it:
+48 kHz, the first 2048 samples (42.7 ms), and the same level normalisation. `select` changes the preset in the edit
+buffer — press SAVE on the pedal to keep it. In the editor: the **CAB IR** row.

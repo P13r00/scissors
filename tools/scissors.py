@@ -7,6 +7,8 @@
   scissors bootpic [PICTURE]    boot picture: Scissors logo or your own picture (add --live --yes to upload; --off = NUX logo)
   scissors nam FILE.nam SLOT    load a NAM A2 capture into USER AMP slot 1-10 (add --live; --name TEXT)
   scissors nam list --live      show what is in the 10 NAM slots
+  scissors ir FILE.wav SLOT     load a cab IR (WAV) into COLLECTION slot SLOT (add --live; read back + checked)
+  scissors ir select SLOT --live  current preset's CAB uses COLLECTION slot SLOT (SAVE on the pedal to keep)
   scissors backup               read all presets from the MG-30 into a backup file
   scissors restore BACKUP [P]   write presets back from a backup (P = all or e.g. 1A,2B; add --live --yes)
   scissors status               is the MG-30 connected, which Scissors features are on
@@ -50,6 +52,9 @@ def main():
     if cmd == 'nam':
         if not rest: sys.exit('usage: scissors nam FILE.nam SLOT [--name TEXT] [--live]  |  scissors nam list --live')
         return run('mg30_nam', (['list'] + rest[1:]) if rest[0] == 'list' else (['load'] + rest))
+    if cmd == 'ir':
+        if not rest: sys.exit('usage: scissors ir FILE.wav SLOT [--live]  |  scissors ir select SLOT --live  |  scissors ir read SLOT --live')
+        return run('mg30_ir', rest if rest[0] in ('select', 'read') else (['load'] + rest))
     if cmd == 'restore':
         if not rest: sys.exit('usage: scissors restore BACKUP.mg30patch [all | 1A,2B,...] [--live --yes]')
         import mg30_backup as MB

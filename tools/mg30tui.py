@@ -272,7 +272,7 @@ class UI:
         if EXTRAS and len(xs) < 2: out.append(('set', 'EXTRA SLOTS', ['xadd']))
         out += [('set', 'FEATURES', ['f_' + f for f, _, _ in FEATS[:4]]), ('set', '', ['f_' + f for f, _, _ in FEATS[4:]]),
                 ('set', '', ['f_apply', 'f_save']), ('set', 'BOOT IMAGE', ['bp_logo', 'bp_file', 'bp_off']),
-                ('set', 'NAM', ['nam_load', 'nam_list']), ('set', 'BACKUP', ['bk_now', 'bk_restore'])]
+                ('set', 'NAM', ['nam_load', 'nam_list']), ('set', 'CAB IR', ['ir_load', 'ir_sel']), ('set', 'BACKUP', ['bk_now', 'bk_restore'])]
         return out
 
     def cell(self):
@@ -309,6 +309,8 @@ class UI:
                 'bp_off': 'Enter: back to the NUX logo at power-on',
                 'nam_load': 'Enter: load a NAM A2 capture (.nam) into USER AMP slot 1-10',
                 'nam_list': 'Enter: read the names of the 10 NAM slots from the unit',
+                'ir_load': 'Enter: load a cab IR (.wav) into a COLLECTION slot (converted like QuickTone, read back)',
+                'ir_sel': 'Enter: the current preset\'s CAB uses a COLLECTION slot (SAVE on the pedal to keep)',
                 'bk_now': 'Enter: read all presets (+ IRs, Scissors data) from the unit into a new backup file',
                 'bk_restore': 'Enter: write presets from a backup file back into the unit (safety backup + read-back check)'}.get(c, '') or (
                 'Space: %s %s (then apply now / save as default)' % ('turn off' if self.flags & dict((f, b) for f, b, _ in FEATS)[c[2:]] else 'turn on',
@@ -376,7 +378,8 @@ class UI:
                'xadd': '+ add extra slot', 'f_apply': 'apply now', 'f_save': 'save as default',
                'bp_logo': 'Scissors logo', 'bp_file': 'own picture…', 'bp_off': 'NUX logo',
                'bk_now': 'back up all presets now', 'bk_restore': 'restore presets from a backup…',
-               'nam_load': 'load a .nam into a USER AMP slot…', 'nam_list': 'show the 10 NAM slots'}
+               'nam_load': 'load a .nam into a USER AMP slot…', 'nam_list': 'show the 10 NAM slots',
+               'ir_load': 'load a .wav into a COLLECTION slot…', 'ir_sel': 'use a COLLECTION slot in this preset…'}
         for f, b, t in FEATS: val['f_' + f] = ('✓ ' if self.flags & b else '· ') + t
         for ri, (k, v, cells) in enumerate(rows):
             if k != 'set': continue
@@ -501,6 +504,10 @@ class UI:
         elif c == 'nam_load' and op == 'act':
             self.ask('.nam file (NAM A2, e.g. from TONE3000)', '', lambda f: self.ask('USER AMP slot (1-10)', '1', lambda sl: self.nam_load(os.path.expanduser(f.strip()), sl.strip())))
         elif c == 'nam_list' and op == 'act': self.nam_list()
+        elif c == 'ir_load' and op == 'act':
+            self.ask('cab IR file (.wav)', '', lambda f: self.ask('COLLECTION slot', '1', lambda sl: self.ir_load(os.path.expanduser(f.strip()), sl.strip())))
+        elif c == 'ir_sel' and op == 'act':
+            self.ask('COLLECTION slot for the current preset', '1', lambda sl: self.ir_select(sl.strip()))
         elif c == 'bk_now' and op == 'act': self.backup()
         elif c == 'bk_restore' and op == 'act':
             nb = newest(BK + '*.mg30patch') or ''
@@ -549,6 +556,28 @@ class UI:
                 return self.msg('NAM %s -> USER AMP %s: %s' % (name[:32], sl, 'done, read-back identical' if same else 'READ-BACK DIFFERS — load again'), A_GRN if same else A_RED)
             self.msg('NAM %s -> USER AMP %s: not confirmed (%s)' % (name[:32], sl, out), A_RED)
         self.ask('replace USER AMP %s with %s. Type yes' % (sl, name[:32]), '', go)
+
+    def ir_load(self, f, sl):
+        import mg30_ir as IRM
+        if not os.path.isfile(f): return self.msg('no such file: %s' % f, A_RED)
+        if not sl.isdigit() or int(sl) < 1: return self.msg('slots start at 1', A_RED)
+        try: ms, g, info = IRM.load_msgs(f, int(sl) - 1)
+        except SystemExit as e: return self.msg(str(e), A_RED)
+        if not self.live: return self.msg('DRY-RUN: %s -> COLLECTION %s (gain %.2f dB, %d messages); LIVE with l' % (os.path.basename(f), sl, 20 * __import__('math').log10(g), len(ms)), A_DIM)
+        def go(t):
+            if t.strip() != 'yes': return self.msg('cancelled')
+            f2, rx, out = send(ms, 'tui_ir', True, self.port)
+            if sum(1 for r in rx if r[:6] in (b'\xf0\x43\x58\x70\x6a\x03', b'\xf0\x43\x58\x70\x6b\x03')) < len(ms): return self.msg('IR not confirmed (%s)' % out, A_RED)
+            got, n = IRM.read_ir(int(sl) - 1, self.port); same = n == 64 and got.tobytes() == IRM.ms_ir(ms)
+            self.msg('IR %s -> COLLECTION %s: %s' % (os.path.basename(f), sl, 'done, read-back identical' if same else 'READ-BACK DIFFERS — load again'), A_GRN if same else A_RED)
+        self.ask('replace COLLECTION slot %s with %s. Type yes' % (sl, os.path.basename(f)), '', go)
+
+    def ir_select(self, sl):
+        import mg30_ir as IRM
+        if not sl.isdigit() or int(sl) < 1: return self.msg('slots start at 1', A_RED)
+        if not self.live: return self.msg('DRY-RUN: CC 9 = 25, CC 66 = %d (LIVE with l)' % (int(sl) - 1), A_DIM)
+        f, rx, out = send(IRM.select_msgs(int(sl) - 1), 'tui_irsel', True, self.port)
+        self.msg('CAB -> COLLECTION %s (SAVE on the pedal to keep it)' % sl, A_GRN)
 
     def nam_list(self):
         if not self.live: return self.msg('reading the NAM slots needs LIVE (l)', A_YEL)
