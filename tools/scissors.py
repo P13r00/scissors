@@ -19,7 +19,7 @@ Files (backups, logs) go to ~/Scissors (set SCISSORS_HOME to change). Nothing is
 (the editor starts in dry-run: press l and type live)."""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-VERSION = '0.1.0-beta.1'
+VERSION = '0.2.0-beta.1'
 
 
 def run(module, argv):

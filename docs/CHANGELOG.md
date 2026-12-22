@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.2.0-beta.1 (2026-12-22)
+
+Firmware: unchanged (same image as v0.1.0-beta.1, CRC 195D6B95). New in the tools and the editor:
+
+- **NAM captures:** load NAM A2 `.nam` files into the 10 USER AMP slots, without QuickTone; list the slots;
+  every upload is read back and checked. Same bytes as QuickTone sends.
+- **Cab IRs:** load any WAV into QuickTone's COLLECTION slots, converted exactly like QuickTone (first 2048 samples
+  at 48 kHz, same level rule); read back and checked; choose a COLLECTION slot for the current preset from the computer.
+- **A/B compare** in the editor: flip between two NAM or two IR slots while you play.
+- **Restore:** write presets back from a backup (all or some), with a safety backup first and a read-back check.
+- **One program for Linux and Windows** (`scissors`), first-start backup, cross-platform MIDI; macOS from source.
+- **Web patcher:** make the firmware from NUX's file in the browser, offline.
+
 ## v0.1.0-beta.1 (2026-12-22)
 
 Base: NUX MG-30 Gen2 firmware EN V1.0.5.

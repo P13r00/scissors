@@ -6,7 +6,7 @@
 make every footswitch do what you want, point your expression pedal at any knob — all from the pedal itself,
 no computer needed while you play.
 
-> **Beta (v0.1.0-beta.1).** Unofficial, not made or supported by NUX. Every feature here was tested on a real MG-30,
+> **Beta (v0.2.0-beta.1).** Unofficial, not made or supported by NUX. Every feature here was tested on a real MG-30,
 > but use it at your own risk and back up your presets first. Going back to the official firmware is always possible
 > (see [Setting it up](#setting-it-up)).
 

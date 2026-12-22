@@ -26,7 +26,7 @@ XS_CODE = {v[0]: k for k, v in E.XS_TYPES.items()}
 EXTRAS = '--extras' in sys.argv     # extra slots (xslot) are not in Scissors v0.1.0-beta.1: hidden unless --extras (dev builds)
 FEATS = [('ui', 1, 'status line'), ('edit', 2, 'editor'), ('home', 8, 'main page'), ('theme', 16, 'colours'),
          ('stomp2', 64, 'stomp+'), ('exp', 128, 'EXP map'), ('srmix', 256, 'S/R mix'), ('move9', 512, 'move select')]
-FEAT_DEFAULT = 0x3db               # Scissors v0.1.0-beta.1 built-in default (all eight)
+FEAT_DEFAULT = 0x3db               # Scissors firmware built-in default (all eight)
 PYSYS = '/usr/bin/python3'         # bootpic.py needs Pillow (system python)
 STATUS = ['NONE', 'VALID', 'STALE']
 HELP = """\
@@ -250,6 +250,7 @@ class UI:
         self.row, self.col, self.focus, self.top = 0, 0, 'grid', 0
         self.live, self.help, self.log, self.prompt, self.quit = False, False, [], None, False
         self.flags, self.flags_known = FEAT_DEFAULT, False   # unit feature flags (read with i in LIVE)
+        self.ab = {'nam': None, 'ir': None}                 # A/B compare: (slot a, slot b, current) per kind
         self.msg('source %s, tails %s' % (os.path.basename(doc.src), os.path.basename(doc.tails_src) if doc.tails_src else 'none (all NONE)'))
 
     def msg(self, s, a=A_NORM):
@@ -272,7 +273,7 @@ class UI:
         if EXTRAS and len(xs) < 2: out.append(('set', 'EXTRA SLOTS', ['xadd']))
         out += [('set', 'FEATURES', ['f_' + f for f, _, _ in FEATS[:4]]), ('set', '', ['f_' + f for f, _, _ in FEATS[4:]]),
                 ('set', '', ['f_apply', 'f_save']), ('set', 'BOOT IMAGE', ['bp_logo', 'bp_file', 'bp_off']),
-                ('set', 'NAM', ['nam_load', 'nam_list']), ('set', 'CAB IR', ['ir_load', 'ir_sel']), ('set', 'BACKUP', ['bk_now', 'bk_restore'])]
+                ('set', 'NAM', ['nam_load', 'nam_list', 'nam_ab']), ('set', 'CAB IR', ['ir_load', 'ir_sel', 'ir_ab']), ('set', 'BACKUP', ['bk_now', 'bk_restore'])]
         return out
 
     def cell(self):
@@ -311,6 +312,8 @@ class UI:
                 'nam_list': 'Enter: read the names of the 10 NAM slots from the unit',
                 'ir_load': 'Enter: load a cab IR (.wav) into a COLLECTION slot (converted like QuickTone, read back)',
                 'ir_sel': 'Enter: the current preset\'s CAB uses a COLLECTION slot (SAVE on the pedal to keep)',
+                'nam_ab': 'Space: switch the AMP between the two USER AMP slots (Enter on an unset A/B: choose them)',
+                'ir_ab': 'Space: switch the CAB between the two COLLECTION slots (Enter on an unset A/B: choose them)',
                 'bk_now': 'Enter: read all presets (+ IRs, Scissors data) from the unit into a new backup file',
                 'bk_restore': 'Enter: write presets from a backup file back into the unit (safety backup + read-back check)'}.get(c, '') or (
                 'Space: %s %s (then apply now / save as default)' % ('turn off' if self.flags & dict((f, b) for f, b, _ in FEATS)[c[2:]] else 'turn on',
@@ -377,9 +380,10 @@ class UI:
                'e1': 'EXP1 ' + e1, 'e2': 'EXP2 ' + e2, 'srmix': 'return mix ' + ('ON' if d.payload(n, s)[0x58] else 'off'),
                'xadd': '+ add extra slot', 'f_apply': 'apply now', 'f_save': 'save as default',
                'bp_logo': 'Scissors logo', 'bp_file': 'own picture…', 'bp_off': 'NUX logo',
-               'bk_now': 'back up all presets now', 'bk_restore': 'restore presets from a backup…',
-               'nam_load': 'load a .nam into a USER AMP slot…', 'nam_list': 'show the 10 NAM slots',
-               'ir_load': 'load a .wav into a COLLECTION slot…', 'ir_sel': 'use a COLLECTION slot in this preset…'}
+               'bk_now': 'back up all presets now', 'bk_restore': 'restore from a backup…',
+               'nam_load': 'load .nam into USER AMP…', 'nam_list': 'list slots',
+               'ir_load': 'load .wav into COLLECTION…', 'ir_sel': 'use slot in preset…',
+               'nam_ab': self.ab_label('nam'), 'ir_ab': self.ab_label('ir')}
         for f, b, t in FEATS: val['f_' + f] = ('✓ ' if self.flags & b else '· ') + t
         for ri, (k, v, cells) in enumerate(rows):
             if k != 'set': continue
@@ -504,6 +508,12 @@ class UI:
         elif c == 'nam_load' and op == 'act':
             self.ask('.nam file (NAM A2, e.g. from TONE3000)', '', lambda f: self.ask('USER AMP slot (1-10)', '1', lambda sl: self.nam_load(os.path.expanduser(f.strip()), sl.strip())))
         elif c == 'nam_list' and op == 'act': self.nam_list()
+        elif c in ('nam_ab', 'ir_ab') and op in ('act', 'del'):
+            kind = c[:-3]
+            if op == 'del' or not self.ab[kind]:
+                what = 'USER AMP' if kind == 'nam' else 'COLLECTION'
+                return self.ask('A/B: two %s slots, e.g. 1,6' % what, '1,2', lambda t: self.ab_set(kind, t))
+            self.ab_flip(kind)
         elif c == 'ir_load' and op == 'act':
             self.ask('cab IR file (.wav)', '', lambda f: self.ask('COLLECTION slot', '1', lambda sl: self.ir_load(os.path.expanduser(f.strip()), sl.strip())))
         elif c == 'ir_sel' and op == 'act':
@@ -571,6 +581,27 @@ class UI:
             got, n = IRM.read_ir(int(sl) - 1, self.port); same = n == 64 and got.tobytes() == IRM.ms_ir(ms)
             self.msg('IR %s -> COLLECTION %s: %s' % (os.path.basename(f), sl, 'done, read-back identical' if same else 'READ-BACK DIFFERS — load again'), A_GRN if same else A_RED)
         self.ask('replace COLLECTION slot %s with %s. Type yes' % (sl, os.path.basename(f)), '', go)
+
+    def ab_label(self, kind):
+        ab = self.ab[kind]
+        if not ab: return 'A/B compare…'
+        a, b, cur = ab
+        return 'A/B %s: %d|%d' % ('A' if cur == a else 'B', a, b)
+
+    def ab_set(self, kind, t):
+        try: a, b = (int(x) for x in t.replace(' ', '').split(','))
+        except ValueError: return self.msg('two slot numbers, e.g. 1,6', A_RED)
+        top = 10 if kind == 'nam' else 64
+        if not (1 <= a <= top and 1 <= b <= top): return self.msg('slots 1..%d' % top, A_RED)
+        self.ab[kind] = (a, b, b); self.ab_flip(kind)
+
+    def ab_flip(self, kind):
+        a, b, cur = self.ab[kind]; nxt = a if cur == b else b
+        msgs = ([bytes([0xb0, 3, 54 + nxt - 1])] if kind == 'nam' else [bytes([0xb0, 9, 25]), bytes([0xb0, 66, nxt - 1])])
+        if not self.live: self.ab[kind] = (a, b, nxt); return self.msg('DRY-RUN A/B: would switch to slot %d (LIVE with l)' % nxt, A_DIM)
+        f, rx, out = send(msgs, 'tui_ab', True, self.port)
+        self.ab[kind] = (a, b, nxt)
+        self.msg('%s A/B -> %s slot %d (%s)' % ('NAM' if kind == 'nam' else 'CAB', 'A' if nxt == a else 'B', nxt, 'live edit, not saved'), A_GRN)
 
     def ir_select(self, sl):
         import mg30_ir as IRM
