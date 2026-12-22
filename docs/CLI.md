@@ -208,7 +208,10 @@ keys — no command syntax to remember.
   marks, the DOWN/UP/CTRL stomp lists and the long-press lists — move to a cell and press **Space**.
 - Below: CPU estimate, ROUTING levels, SWITCHES modes, EXP PEDALS, S/R LOOP, **FEATURES** (Space toggles a feature,
   then *apply now* or *save as default*) and **BOOT IMAGE** (Scissors logo, your own picture, or back to the NUX logo).
-- **Mouse:** click a preset, scene tab or cell; clicking the selected cell again does what Space does; the wheel scrolls.
+- **Mouse:** click selects a preset, scene tab or cell; a double-click does what Space/Enter does; the wheel scrolls.
+- **MODEL / ON columns:** `+`/`−` steps a block's model, Enter types one, Space toggles on/off — live on the pedal
+  (MIDI CC 0–11 to the preset and scene shown; the editor switches the pedal there first if needed). SAVE on the pedal keeps it.
+- **Reorder:** Shift+↑/↓ (or Alt+↑/↓, Ctrl+↑/↓, `<` `>`) moves the selected block in the chain (op 0x0d, live); AMP+IR move together, PATCH LEVEL stays last.
 - The bottom line always says what Space will do. `?` shows all keys.
 
 It starts in **DRY-RUN**: edits are collected and `w` only writes the message files. Press `l` and type `live` to talk

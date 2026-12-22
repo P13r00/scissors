@@ -33,7 +33,9 @@ HELP = """\
  Works like a spreadsheet: move to a cell, press Space. The bottom line says what Space will do.
 
  Arrows        move  (Left from the first column / Tab: preset list)
- Mouse         click a preset, scene, row or cell; click the selected cell again = Space; wheel scrolls
+ Shift+↑/↓     move the selected block earlier/later in the chain (or Alt+↑/↓, Ctrl+↑/↓, < >);
+               AMP+IR move together, PATCH stays last
+ Mouse         click = select a preset, scene, row or cell; double-click a cell = Space/Enter; wheel scrolls
  Space, Enter  change the cell: toggle ● / ◆, cycle a mode, or open a text field
  + / -         step a value (lane levels, long-press time)
  Del           remove the extra slot under the cursor
@@ -78,6 +80,10 @@ class Doc:
         r = self.recs.get(n)
         if r is None: return None
         c = bytearray(r[4 + s * PR.CHUNK:4 + (s + 1) * PR.CHUNK])
+        for (n2, s2, blk), v in getattr(self, 'live_blk', {}).items():
+            if (n2, s2) == (n, s): c[blk] = v
+        o = getattr(self, 'live_order', {}).get((n, s))
+        if o: c[94:106] = o
         rt = self.pend.get(n, {}).get('route', {}).get(s)
         if rt: c[131], c[132], c[133], c[135] = rt
         return bytes(c)
@@ -240,6 +246,9 @@ class Canvas:
 
 
 CHAIN_COLS = ['lane', 'split', 'merge', 'L', 'M', 'C', 'longD', 'longU']
+BLOCK_COLS = ['model', 'on'] + CHAIN_COLS
+MOVE_UP = ('KEY_SR', 'kUP2', 'kUP3', 'kUP5', '<')     # Shift/Alt/Ctrl+Up or <  (terminals differ in what they pass)
+MOVE_DN = ('KEY_SF', 'kDN2', 'kDN3', 'kDN5', '>')        # 12-22: model + on/off live via MIDI CC 0..11
 LIST_NAME = {'L': 'DOWN switch', 'M': 'UP switch', 'C': 'CTRL switch', 'longD': 'DOWN long-press', 'longU': 'UP long-press'}
 CTRL_CYCLE = ['stock', 'toggle', 'scene']
 
@@ -268,7 +277,7 @@ class UI:
         xs = self.d.extras(self.n, self.s); out = []
         for i in c[94:106]:
             if i >= 12: continue
-            b = PR.BLOCKS[i]; out.append(('blk', b, CHAIN_COLS))
+            b = PR.BLOCKS[i]; out.append(('blk', b, BLOCK_COLS))
             out += [('x', x, ['extra']) for x in xs if x['anchor'] == b]
         placed = {x['slot'] for k, x, _ in out if k == 'x'}
         out += [('x', x, ['extra']) for x in xs if x['slot'] not in placed]
@@ -291,6 +300,10 @@ class UI:
         k, v, c = self.cell()
         b = v if k == 'blk' else None
         rb = self.d.route(self.n, self.s); st = self.d.stomp(self.n, self.s)
+        if c == 'model':
+            return 'Shift+↑/↓ moves %s in the chain  ·  ' % b + '+/-: next/previous %s model (live)  ·  Enter: type a model name or number' % b
+        if c == 'on':
+            return 'Space: turn %s %s (live, SAVE on the pedal to keep)' % (b, 'on' if self.d.chunk(self.n, self.s)[E.IDS[b]] & 0x40 else 'off')
         if c == 'lane':
             return 'Space: move %s to lane %s' % (b, 'A' if self.lane(b) == 'B' else 'B (turns parallel routing on)' if not rb[1] & 0x10 else 'B')
         if c in ('split', 'merge'):
@@ -343,11 +356,11 @@ class UI:
         for i in range(3): cv.put(1, x0 + 10 * i, ' SCENE %d ' % (i + 1), A_REV if i == s else A_DIM); cv.hit(1, x0 + 10 * i, 9, ('scene', i))
         cv.put(1, x0 + 31, '1 2 3 / [ ] scene   PgUp/PgDn preset', A_DIM)
         # chain grid: cell x positions
-        X = {'lane': 35, 'split': 40, 'merge': 46, 'L': 54, 'M': 59, 'C': 63, 'longD': 70, 'longU': 75}
+        X = {'model': 13, 'on': 30, 'lane': 35, 'split': 40, 'merge': 46, 'L': 54, 'M': 59, 'C': 63, 'longD': 70, 'longU': 75}
         cv.put(2, x0 + 35, 'ROUTING', A_DIM); cv.put(2, x0 + 54, 'SWITCH LISTS', A_DIM); cv.put(2, x0 + 70, 'LONG PRESS', A_DIM)
-        cv.put(3, x0, '  #  BLOCK  MODEL            ON', A_BOLD)
+        cv.put(3, x0, '  #  BLOCK', A_BOLD)
         _, _, ccur = self.cell()
-        for c, t in (('lane', 'LANE'), ('split', 'SPLIT'), ('merge', 'MERGE'), ('L', 'DOWN'), ('M', 'UP'), ('C', 'CTRL'), ('longD', 'DOWN'), ('longU', 'UP')):
+        for c, t in (('model', 'MODEL'), ('on', 'ON'), ('lane', 'LANE'), ('split', 'SPLIT'), ('merge', 'MERGE'), ('L', 'DOWN'), ('M', 'UP'), ('C', 'CTRL'), ('longD', 'DOWN'), ('longU', 'UP')):
             cv.put(3, x0 + X[c], t, A_CYN if ccur == c and self.focus == 'grid' else A_BOLD)
         rows = self.rows(); y = 4; pos = 0
         st = d.stomp(n, s); rb = d.route(n, s); on = rb[1] & 0x10; c = d.chunk(n, s); kv = self.route_kv()
@@ -357,13 +370,17 @@ class UI:
             if k == 'blk':
                 pos += 1; b = v; val = c[E.IDS[b]]; lane = self.lane(b)
                 base = A_DIM if val & 0x40 else (A_CYN if lane == 'B' else A_NORM)
-                cv.put(y, x0, '%3d  %-5s  %-16s %s' % (pos, b, PR.block_str(b, val).split(':', 1)[1].replace('(off)', '')[:16],
-                                                       'off' if val & 0x40 else 'on'), A_BOLD if here else base)
-                cv.hit(y, x0, 34, ('row', ri))
+                cur = min(self.col, len(cells) - 1)
+                cv.put(y, x0, '%3d  %-5s ' % (pos, b), A_BOLD if here else base); cv.hit(y, x0, 12, ('row', ri))
+                mname = ' %-16s' % PR.block_str(b, val).split(':', 1)[1].replace('(off)', '')[:16]
+                cv.put(y, x0 + 12, mname, A_REV if here and cur == 0 else (A_BOLD if here else base)); cv.hit(y, x0 + 12, 17, ('cell', ri, 0))
+                ontx = ' %-3s' % ('off' if val & 0x40 else 'on')
+                cv.put(y, x0 + 29, ontx, A_REV if here and cur == 1 else (A_BOLD if here else base)); cv.hit(y, x0 + 29, 4, ('cell', ri, 1))
                 txt = {'lane': ' %s ' % (lane if on else 'A'), 'split': ' ◆ ' if kv.get('split') == b else ' · ',
                        'merge': ' ◆ ' if kv.get('merge') == b else ' · '}
                 for f in LIST_NAME: txt[f] = ' ● ' if st[f] >> E.IDS[b] & 1 else ' · '
                 for ci, f in enumerate(cells):
+                    if f in ('model', 'on'): continue
                     cv.put(y, x0 + X[f] - 1 + (1 if f in ('L', 'longD', 'C') else 0), txt[f],
                            A_REV if here and ci == min(self.col, len(cells) - 1) else base)
                     cv.hit(y, x0 + X[f] - 1 + (1 if f in ('L', 'longD', 'C') else 0), len(txt[f]), ('cell', ri, ci))
@@ -457,6 +474,16 @@ class UI:
     def act(self, op):
         k, v, c = self.cell(); d, n, s = self.d, self.n, self.s
         st = d.stomp(n, s); kv = self.route_kv()
+        if c == 'on' and op == 'act':
+            return self.set_block(v, d.chunk(n, s)[E.IDS[v]] ^ 0x40)
+        if c == 'model' and op in ('inc', 'dec'):
+            b = self.rows()[self.row][1]; ids = self.models(b); cur = d.chunk(n, s)[E.IDS[b]]
+            m = cur & 0x3f; i = ids.index(m) if m in ids else 0
+            return self.set_block(b, (cur & 0x40) | ids[(i + (1 if op == 'inc' else -1)) % len(ids)])
+        if c == 'model' and op == 'act':
+            b = self.rows()[self.row][1]
+            return self.ask('%s model (name or number; %s)' % (b, ', '.join(self.model_name(b, i) for i in self.models(b)[:6]) + ' …'), '',
+                            lambda t: self.model_typed(b, t.strip()))
         if c == 'lane' and op == 'act':
             lst = [x for x in kv.get('B', '').split(',') if x]
             kv['B'] = ','.join([x for x in lst if x != v] if v in lst else lst + [v]); self.set_route_kv(kv)
@@ -657,6 +684,75 @@ class UI:
         self.ask('upload %s as boot picture (a few minutes). Type yes' % os.path.basename(path), '',
                  lambda t: self.bootpic([path]) if t.strip() == 'yes' else self.msg('cancelled'))
 
+    # ---- block model / on-off, live via MIDI CC 0..11 (edit buffer of the selected preset + scene)
+    def models(self, b):
+        cat = PR.CATEGORY[b]; ids = sorted(PR.MODELS.get(cat, {}))
+        if b == 'IR': ids = sorted(PR.CAB_PERM[i] for i in ids if i < len(PR.CAB_PERM))
+        return [i for i in ids if i < 64] or [0]
+
+    def model_name(self, b, m):
+        return PR.block_str(b, m).split(':', 1)[1]
+
+    def model_typed(self, b, t):
+        ids = self.models(b)
+        if t.isdigit() and int(t) in ids: m = int(t)
+        else:
+            hit = [i for i in ids if t.lower() in self.model_name(b, i).lower()]
+            if not hit: return self.msg('no %s model matches %r' % (b, t), A_RED)
+            m = hit[0]
+        cur = self.d.chunk(self.n, self.s)[E.IDS[b]]; self.set_block(b, (cur & 0x40) | m)
+
+    def set_block(self, b, val):
+        d, n, s = self.d, self.n, self.s; blk = E.IDS[b]
+        msgs = []
+        if self.live:                                       # the pedal edits its CURRENT preset + scene: ask, switch only if needed
+            f0, rx0, _ = send([E.m5a(0, 0)], 'tui_where', True, self.port)
+            r0 = [r for r in E.replies(rx0, 0) if r[0] == 0]
+            at = (r0[-1][7], r0[-1][8]) if r0 else None
+            if at != (n, s): msgs += [SX.pc(n), bytes([0xb0, 80, s])]
+        msgs.append(bytes([0xb0, blk, val & 0x7f]))
+        desc = '%s -> %s %s' % (b, self.model_name(b, val & 0x3f), 'off' if val & 0x40 else 'on')
+        if not self.live:                                   # preview: the grid shows it, nothing is sent
+            if not hasattr(d, 'live_blk'): d.live_blk = {}
+            d.live_blk[(n, s, blk)] = val & 0x7f
+            return self.msg('DRY-RUN (not sent): %s (%s); LIVE with l' % (desc, ' '.join(m.hex() for m in msgs)), A_DIM)
+        f, rx, out = send(msgs, 'tui_block', True, self.port)
+        self.unit_at = (n, s)
+        if not hasattr(d, 'live_blk'): d.live_blk = {}
+        d.live_blk[(n, s, blk)] = val & 0x7f
+        self.msg('%s %s: %s (live; SAVE on the pedal to keep)' % (PR.slotname(n), 'scene %d' % (s + 1), desc), A_GRN)
+
+    def move_block(self, step):
+        """move the selected block one place left/right in the chain (live op 0x0d = order[12] + byte 93).
+        Stock rules kept: AMP + IR move together (IR right after AMP), PATCH LEVEL stays last."""
+        d, n, s = self.d, self.n, self.s; c = d.chunk(n, s)
+        order = list(c[94:106]); b = self.rows()[self.row][1]; bid = E.IDS[b]
+        if bid == E.IDS['PATCH']: return self.msg('PATCH LEVEL stays at the end of the chain', A_YEL)
+        unit = [E.IDS['AMP'], E.IDS['IR']] if bid in (E.IDS['AMP'], E.IDS['IR']) and abs(order.index(E.IDS['AMP']) - order.index(E.IDS['IR'])) == 1 else [bid]
+        unit = sorted(unit, key=order.index)
+        i = order.index(unit[0]); rest = [x for x in order if x not in unit]
+        j = i + step
+        last = len(rest) - (1 if rest and rest[-1] == E.IDS['PATCH'] else 0)
+        if j < 0 or j > last: return self.msg('%s is already at the %s' % (b, 'start' if step < 0 else 'end'), A_YEL)
+        new = rest[:j] + unit + rest[j:]
+        msg = SX.msg(0x0d, 1, bytes(new) + bytes([c[93] & 0x7f]))       # op 0x0d = 13 RAW bytes (as mg30_sysex build-order, [HW] T12)
+        self.send_live([msg], 'order', '%s moved %s: %s' % (b, 'left' if step < 0 else 'right', ' '.join(PR.BLOCKS[x] for x in new)),
+                       lambda: setattr(d, 'live_order', {**getattr(d, 'live_order', {}), (n, s): bytes(new)}))
+        self.row = next(r for r, (k, v, cells) in enumerate(self.rows()) if k == 'blk' and v == b)
+
+    def send_live(self, core, tag, desc, apply):
+        """live edit of the pedal's current preset + scene (switch to the shown one first if needed); dry-run = preview."""
+        n, s = self.n, self.s
+        if not self.live:
+            apply(); return self.msg('DRY-RUN (not sent): %s; LIVE with l' % desc, A_DIM)
+        f0, rx0, _ = send([E.m5a(0, 0)], 'tui_where', True, self.port)
+        r0 = [r for r in E.replies(rx0, 0) if r[0] == 0]
+        pre = [] if r0 and (r0[-1][7], r0[-1][8]) == (n, s) else [SX.pc(n), bytes([0xb0, 80, s])]
+        f, rx, out = send(pre + core, 'tui_' + tag, True, self.port)
+        bad = [r for r in rx if r[:4] == b'\xf0\x43\x58\x70' and r[4] == 0x7f]
+        if bad: return self.msg('the unit refused it (%s)' % bad[0].hex(' '), A_RED)
+        apply(); self.msg('%s %s: %s (live; SAVE on the pedal to keep)' % (PR.slotname(n), 'scene %d' % (s + 1), desc), A_GRN)
+
     def set_longt(self, ms):
         ms = max(100, min(2550, ms // 10 * 10)); st = self.d.stomp(self.n, self.s)
         self.apply_stomp(self.stomp_args(st, longt=str(ms))); self.msg('scene %d long press: %d ms' % (self.s + 1, ms))
@@ -744,7 +840,7 @@ class UI:
 
     # ------------------------------------------------------------ mouse
     def click(self, y, x, btn='left'):
-        """mouse: left click on a preset/scene/row/cell selects it; a second click on the selected cell = Space.
+        """mouse: a click on a preset/scene/row/cell selects it; a DOUBLE click on a cell = Space/Enter (toggle, prompt).
         Wheel scrolls the list (over it) or moves the row cursor. Ignored while a prompt is open (typed confirmations stay)."""
         if self.prompt: return True
         if self.help: self.help = False; return True
@@ -758,11 +854,10 @@ class UI:
         elif tag[0] == 'scene': self.s = tag[1]
         elif tag[0] == 'row': self.focus = 'grid'; self.row = tag[1]
         elif tag[0] == 'cell':
-            ri, ci = tag[1], tag[2]
-            if self.focus == 'grid' and self.row == ri and min(self.col, len(self.rows()[ri][2]) - 1) == ci:
+            self.focus, self.row, self.col = 'grid', tag[1], tag[2]
+            if btn == 'double':                               # double click = Space/Enter on that cell
                 try: self.act('act')
                 except (Exception, SystemExit) as e: self.msg('error: %s' % e, A_RED)
-            else: self.focus, self.row, self.col = 'grid', ri, ci
         return not self.quit
 
     # ------------------------------------------------------------ keys
@@ -806,6 +901,8 @@ class UI:
             elif k in (' ', '\n', '\r', 'KEY_ENTER'):
                 if self.focus == 'list': self.focus = 'grid'
                 else: self.act('act')
+            elif k in MOVE_UP + MOVE_DN and self.focus == 'grid' and self.rows()[self.row][0] == 'blk':
+                self.move_block(-1 if k in MOVE_UP else 1)                       # earlier / later in the chain
             elif k in ('+', '='): self.act('inc')
             elif k in ('-', '_'): self.act('dec')
             elif k in ('KEY_DC', 'KEY_BACKSPACE', '\x7f'): self.act('del')
@@ -843,7 +940,7 @@ def run_curses(ui):
             curses.init_pair(i + 1, col, -1); pal[a] = curses.color_pair(i + 1) | (curses.A_BOLD if a == A_RED else 0)
         scr.keypad(True)
         try:
-            curses.mousemask(curses.ALL_MOUSE_EVENTS | curses.REPORT_MOUSE_POSITION); curses.mouseinterval(0)
+            curses.mousemask(curses.ALL_MOUSE_EVENTS | curses.REPORT_MOUSE_POSITION); curses.mouseinterval(250)
         except Exception: pass
         while True:
             H, W = scr.getmaxyx()
@@ -861,8 +958,8 @@ def run_curses(ui):
                 try: _, mx, my, _, bs = curses.getmouse()
                 except curses.error: continue
                 b4 = getattr(curses, 'BUTTON4_PRESSED', 0); b5 = getattr(curses, 'BUTTON5_PRESSED', 0x200000)
-                btn = 'up' if bs & b4 else 'down' if bs & b5 else 'left' if bs & (curses.BUTTON1_CLICKED | curses.BUTTON1_RELEASED | curses.BUTTON1_PRESSED) else None
-                if bs & curses.BUTTON1_PRESSED and not bs & curses.BUTTON1_CLICKED: continue      # act on release/click only
+                btn = 'up' if bs & b4 else 'down' if bs & b5 else 'double' if bs & curses.BUTTON1_DOUBLE_CLICKED else 'left' if bs & (curses.BUTTON1_CLICKED | curses.BUTTON1_RELEASED | curses.BUTTON1_PRESSED) else None
+                if bs & curses.BUTTON1_PRESSED and not bs & (curses.BUTTON1_CLICKED | curses.BUTTON1_DOUBLE_CLICKED): continue   # act on click only
                 if btn and not ui.click(my, mx, btn): break
                 continue
             if not isinstance(k, str): k = curses.keyname(k).decode()
@@ -894,9 +991,9 @@ def main():
     if '--snapshot' in a:
         ui.n = int(opt('--preset', ui.n)); ui.s = int(opt('--scene', 1)) - 1
         for k in filter(None, opt('--keys', '').split('~')):         # '~'-separated: names above or literal text (typed char by char)
-            if k.startswith(('CLICK:', 'WHEEL:')):
+            if k.startswith(('CLICK:', 'DCLICK:', 'WHEEL:')):
                 cv0 = Canvas(int(opt('--h', MIN_H)), int(opt('--w', MIN_W + 10))); ui.draw(cv0)
-                if k.startswith('CLICK:'): yy, xx = (int(v) for v in k[6:].split(',')); ui.click(yy, xx, 'left')
+                if k.startswith(('CLICK:', 'DCLICK:')): yy, xx = (int(v) for v in k.split(':')[1].split(',')); ui.click(yy, xx, 'double' if k[0] == 'D' else 'left')
                 else: ui.click(0, 0, k[6:])
                 continue
             for kk in ([SNAP_KEYS[k]] if k in SNAP_KEYS else list(k)): ui.key(kk)

@@ -6,8 +6,8 @@
 make every footswitch do what you want, point your expression pedal at any knob — all from the pedal itself,
 no computer needed while you play.
 
-> **Beta (v0.2.0-beta.1).** Unofficial, not made or supported by NUX. Every feature here was tested on a real MG-30,
-> but use it at your own risk and back up your presets first. Going back to the official firmware is always possible
+> **Beta (v0.2.1).** Unofficial, not made or supported by NUX. Every feature here was tested on a real MG-30
+> (except the editor's newest live controls — on/off, model, reorder — see the changelog), but use it at your own risk and back up your presets first. Going back to the official firmware is always possible
 > (see [Setting it up](#setting-it-up)).
 
 ---
@@ -141,8 +141,13 @@ your home directory. From the repository you can also run it as `python3 tools/m
 
 - **Pick a preset** in the preset list on the left (shown cut off above; Tab or ← to get there, or `/` and type `12B`),
   and a scene with `1` `2` `3`.
-- **Click with the mouse, or use the arrow keys.** Click a preset, a scene tab or a cell; click the selected cell again
-  (or press Space) to change it. The mouse wheel scrolls.
+- **Click with the mouse, or use the arrow keys.** Click to select a preset, a scene tab or a cell; **double-click**
+  a cell (or press Space) to change it. The mouse wheel scrolls.
+- **Effects on/off and models:** each block has an ON cell (double-click or Space toggles it) and a MODEL cell
+  (`+`/`−` steps through the models, Enter or double-click lets you type one). These act live on the pedal —
+  press SAVE on the pedal to keep them.
+- **Reorder the chain:** select a block and press **Shift+↑/↓** (or Alt/Ctrl+↑/↓, or `<` `>` — whichever your terminal passes through); AMP and IR move together, PATCH LEVEL
+  stays last. Live on the pedal too — SAVE keeps it.
 - **Move to any cell and press Space.** The grid shows the whole chain: which lane each block is on, where the lanes
   split and merge, and which footswitch (DOWN / UP / CTRL, short or long press) switches it — a ● means yes.
 - **Below the chain:** lane levels, footswitch modes, expression pedals, the effects loop, the Scissors

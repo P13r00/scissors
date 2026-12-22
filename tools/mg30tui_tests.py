@@ -2,7 +2,7 @@
 """Offline tests for tools/mg30tui.py: drive the UI by keys, check the encoded payloads against mg30ed's builders."""
 import sys, os, glob, struct
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import mg30tui as T, mg30ed as E
+import mg30tui as T, mg30ed as E, mg30_sysex as SX
 T.EXTRAS = True                                   # these tests cover the extra-slot rows too (dev builds)
 
 ok = 0
@@ -37,6 +37,14 @@ press(ui, 'SPACE'); check(ui.d.payload(0, 0)[:8] == E.stomp_payload(ui.stomp_arg
 goto(ui, 'blk', 'AMP', 'lane'); cols = []
 for _ in range(9): cols.append(ui.cell()[2]); press(ui, 'RIGHT')
 check(cols == T.CHAIN_COLS + ['longU'], 'right walks the columns, clamps at the end')
+goto(ui, 'blk', 'AMP', 'lane'); press(ui, 'LEFT', 'LEFT'); check(ui.cell()[2] == 'model', 'MODEL and ON sit left of LANE')
+goto(ui, 'blk', 'DLY', 'on'); v0 = ui.d.chunk(0, 0)[E.IDS['DLY']]; press(ui, 'SPACE')
+check(ui.log[-1][0].endswith(('b007%02x); LIVE with l' % (v0 ^ 0x40))) and 'DRY-RUN' in ui.log[-1][0] and ui.d.chunk(0, 0)[E.IDS['DLY']] == v0 ^ 0x40,
+      'ON toggle in dry-run: preview shows it, CC 7 = %#x not sent (%s)' % (v0 ^ 0x40, ui.log[-1][0][-40:]))
+press(ui, 'SPACE')
+goto(ui, 'blk', 'DLY', 'model'); press(ui, '+'); nxt = ui.models('DLY')[(ui.models('DLY').index(v0 & 0x3f) + 1) % len(ui.models('DLY'))]
+check(('b007%02x' % ((v0 & 0x40) | nxt)) in ui.log[-1][0] and ui.d.chunk(0, 0)[E.IDS['DLY']] & 0x3f == nxt, 'MODEL + steps to the next DLY model, preview shown (%s)' % ui.log[-1][0][-60:])
+press(ui, '-'); check(ui.d.chunk(0, 0)[E.IDS['DLY']] & 0x3f == v0 & 0x3f, 'MODEL - steps back')
 press(ui, 'TAB'); check(ui.focus == 'list', 'tab -> list'); press(ui, 'TAB')
 # routing: lane B + split + levels via +/-
 goto(ui, 'blk', 'DLY', 'lane'); press(ui, 'SPACE')
@@ -83,12 +91,30 @@ def at(u, tag):
 pos = at(ui, ('preset', 1)); ui.click(pos[0], pos[1]); check(ui.n == 1 and ui.focus == 'grid', 'click preset 1B selects it')
 pos = at(ui, ('preset', 0)); ui.click(*pos)
 pos = at(ui, ('scene', 2)); ui.click(*pos); check(ui.s == 2, 'click SCENE 3 tab'); ui.click(*at(ui, ('scene', 0)))
-rows = ui.rows(); ri = next(i for i, (k, v, c) in enumerate(rows) if k == 'blk' and v == 'DLY'); ci = T.CHAIN_COLS.index('L')
+rows = ui.rows(); ri = next(i for i, (k, v, c) in enumerate(rows) if k == 'blk' and v == 'DLY'); ci = T.BLOCK_COLS.index('L')
 before = bytes(ui.d.payload(0, 0)[:8])
 y, x = at(ui, ('cell', ri, ci)); ui.click(y, x)
 check(ui.row == ri and ui.col == ci and bytes(ui.d.payload(0, 0)[:8]) == before, 'first click on DLY/DOWN cell only moves the cursor')
-ui.click(*at(ui, ('cell', ri, ci))); check(bytes(ui.d.payload(0, 0)[:8]) != before, 'second click toggles DLY in the DOWN list (= Space)')
-ui.click(*at(ui, ('cell', ri, ci))); check(bytes(ui.d.payload(0, 0)[:8]) == before, 'third click toggles it back')
+ui.click(*at(ui, ('cell', ri, ci))); check(bytes(ui.d.payload(0, 0)[:8]) == before, 'a second single click still only selects')
+ui.click(*at(ui, ('cell', ri, ci)), 'double'); check(bytes(ui.d.payload(0, 0)[:8]) != before, 'double click toggles DLY in the DOWN list (= Space)')
+ui.click(*at(ui, ('cell', ri, ci)), 'double'); check(bytes(ui.d.payload(0, 0)[:8]) == before, 'double click again toggles it back')
 r0 = ui.row; ui.click(0, 0, 'down'); check(ui.row == r0 + 1, 'wheel down moves the row cursor')
 ui.ask('test prompt', '', lambda t: None); n0 = ui.n; ui.click(*at(ui, ('preset', 3))); check(ui.n == n0 and ui.prompt, 'clicks ignored while a prompt is open')
+# ---- chain reorder (Shift+Up/Down / < >): dry-run preview, AMP+IR pair, PATCH last
+ui = fresh(); press(ui, 'ESC')
+o0 = list(ui.d.chunk(0, 0)[94:106])
+goto(ui, 'blk', 'DLY', 'model'); i0 = o0.index(E.IDS['DLY'])
+ui.key('KEY_SR'); o1 = list(ui.d.chunk(0, 0)[94:106])
+check(o1.index(E.IDS['DLY']) == i0 - 1 and sorted(o1) == sorted(o0) and ui.rows()[ui.row][1] == 'DLY', 'Shift+Up moves DLY one place earlier, cursor follows')
+ui.key('KEY_SF'); check(list(ui.d.chunk(0, 0)[94:106]) == o0, 'Shift+Down moves it back')
+for up, dn in (('<', '>'), ('kUP3', 'kDN3'), ('kUP5', 'kDN5')): ui.key(up); ui.key(dn)
+check(list(ui.d.chunk(0, 0)[94:106]) == o0, '< >, Alt+arrows, Ctrl+arrows work too')
+goto(ui, 'blk', 'AMP', 'model'); ia = o0.index(E.IDS['AMP']); ui.key('<'); o2 = list(ui.d.chunk(0, 0)[94:106])
+check(o2.index(E.IDS['AMP']) == ia - 1 and o2.index(E.IDS['IR']) == o2.index(E.IDS['AMP']) + 1, 'AMP + IR move together')
+goto(ui, 'blk', 'PATCH', 'model'); o3 = list(ui.d.chunk(0, 0)[94:106]); ui.key('<'); check(list(ui.d.chunk(0, 0)[94:106]) == o3, 'PATCH LEVEL does not move')
+m = [l for l in ui.log if 'not sent' in l[0]]; check(m and 'moved' in m[-1][0], 'dry-run says what it would do')
+sent = []; T.send = lambda msgs, name, live, port=None: (sent.extend(msgs), ('f', [], 'ok'))[1]
+ui.live = True; goto(ui, 'blk', 'DLY', 'model'); ui.key('<'); ui.live = False
+o5 = list(ui.d.chunk(0, 0)[94:106]); want = SX.msg(0x0d, 1, bytes(o5 + [ui.d.chunk(0, 0)[93] & 0x7f]))
+check(want in sent, 'live order message = raw 13 bytes like mg30_sysex build-order ([HW] T12)')
 print('mg30tui tests: %d checks OK' % ok)

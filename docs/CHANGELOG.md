@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.2.1 (2026-12-22)
+
+Firmware: unchanged (same beta image, CRC 195D6B95). The editor got easier to use:
+
+- **Mouse:** click to select a preset, scene tab or cell; double-click (or Space) to change it; the wheel scrolls.
+- **Effects on/off and models** for every block: an ON cell and a MODEL cell (`+`/`−` steps, Enter types a name),
+  live on the pedal like a MIDI controller — SAVE on the pedal keeps it. Dry-run shows a preview.
+- **Reorder the chain:** Shift+↑/↓ (or Alt/Ctrl+↑/↓, `<` `>`) moves the selected block; AMP+IR move together,
+  PATCH LEVEL stays last. Live on the pedal too.
+- No hardcoded paths: the tools work from any folder; `scissors` can be linked into `~/.local/bin`.
+
+Not yet confirmed on a pedal: sending on/off, model and order **live** (the messages are the documented MIDI CCs and
+the same order message QuickTone uses, checked byte-for-byte in tests; the editor preview is tested).
+
 ## v0.2.0-beta.1 (2026-12-22)
 
 Firmware: unchanged (same image as v0.1.0-beta.1, CRC 195D6B95). New in the tools and the editor:
