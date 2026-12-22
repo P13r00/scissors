@@ -1,0 +1,137 @@
+<p align="center"><img src="assets/bootlogo/bootlogo-800x480-dark.png" alt="Scissors" width="560"></p>
+
+# Scissors
+
+**Custom firmware for the NUX MG-30 Gen2.** Scissors cuts the fixed signal chain open: put any block in parallel,
+make every footswitch do what you want, point your expression pedal at any knob — all from the pedal itself,
+no computer needed while you play.
+
+> **Beta (v0.1.0-beta.1).** Unofficial, not made or supported by NUX. Every feature here was tested on a real MG-30,
+> but use it at your own risk and back up your presets first. Going back to the official firmware is always possible
+> (see [Setting it up](#setting-it-up)).
+
+---
+
+## What's new
+
+**Sound**
+- **Parallel paths anywhere.** Split the signal into two lanes (A and B) at any point of the chain and merge them back
+  later, with a volume for each lane. Delay in parallel with drive, a clean blend under a high-gain amp — your call.
+- **Parallel delay/reverb joins stay put.** The stock parallel option no longer switches itself off when the blocks are
+  not next to each other.
+- **Send/return mix.** Use the effects loop with your dry signal still passing through, the return added on top.
+
+**Control**
+- **Stomp lists.** Each footswitch (DOWN, UP, CTRL) can switch any set of blocks on and off, like a real pedalboard.
+  Momentary or latching, plus a different set on a long press.
+- **Expression pedal mapping.** Each scene can send EXP 1 and EXP 2 to up to three parameters each, with your own
+  minimum and maximum.
+- **Pick blocks by turning.** On the chain-move page, turn the big knob to choose the block to move.
+
+**Screen**
+- **A new main page** with its own layout and colours, and a fast redraw when you change presets or scenes.
+- **A chain editor on the pedal** to set all of the above — open it with one knob.
+- **Your own boot picture.** The Scissors logo by default, or any picture you like.
+
+**Safety**
+- **Escape hatch.** Hold **CTRL** while switching the pedal on, and it starts as a completely stock MG-30 for that session.
+
+---
+
+## Getting around on the pedal
+
+### The chain editor
+
+| To… | Do this |
+|---|---|
+| open the editor | turn **knob 4** on the main page |
+| move up / down a row | tilt the **big knob** UP / DOWN |
+| change the value | **turn** the big knob |
+| go to the next / previous page | tilt the big knob RIGHT / LEFT |
+| leave the editor | **push** the big knob |
+
+Your footswitches keep working while the editor is open, and changes are heard right away.
+Press the unit's normal **SAVE** to keep them with the preset.
+
+The editor has four pages:
+
+- **CHAIN** — the signal path. Switch ROUTING on, choose where lane B starts (SPLIT) and ends (MERGE), set the
+  level of each lane, then tilt down into the row of blocks and turn the knob to put a block on lane B (parallel)
+  or back on lane A (series). Also the S/R MODE for the effects loop.
+- **BUTTONS** — what CTRL and the external switches do, and the **stomp grid**: which blocks DOWN, UP and CTRL switch.
+- **STOMP+** — momentary or latching footswitches, the long-press time and the long-press block sets.
+- **EXP** — where each expression pedal goes in this scene: block, parameter, minimum, maximum.
+
+### Using the footswitches as stomp boxes
+
+Once a preset has stomp lists, **hold CTRL for a second** to switch the footswitches into stomp mode: DOWN and UP now
+switch their blocks instead of changing presets. Hold CTRL again to go back.
+
+### Moving blocks around
+
+Hold the big knob **UP** on the main page to open the chain-move page. **Turn** the big knob to pick a block, tilt
+**LEFT / RIGHT** to move it along the chain.
+
+### Three quick recipes
+
+1. **Delay in parallel.** Editor → CHAIN → ROUTING: turn to ON → tilt down until the delay block is highlighted →
+   turn: it moves up to lane B. Set LEVEL B to taste. SAVE.
+2. **One switch for delay + reverb.** Editor → tilt RIGHT to BUTTONS → in the stomp grid, mark DLY and RVB on the
+   DOWN row. Back on the main page, hold CTRL for a second: DOWN now switches both.
+3. **Expression pedal on delay level.** Editor → tilt LEFT to EXP → EXP 1, first target: block DLY, the level
+   parameter, minimum 0, maximum 100.
+
+The full tour, page by page and row by row, is in the **[user guide](docs/USER_GUIDE.md)**.
+
+---
+
+## The command-line editor (optional)
+
+Everything above works on the pedal. If you use Linux, a small command-line tool can do the same from the computer —
+handy for setting up many presets at once or keeping your setup in a text file. Nothing is sent unless you add
+`--live`, so you can always try a command first.
+
+```
+python3 tools/mg30ed.py feat --live                                 # which Scissors features are on
+python3 tools/mg30ed.py stomp 5 L=DLY,RVB M=MOD C=AMP --live        # stomp lists for preset 2B
+python3 tools/mg30ed.py exp 5 0 e1=DLY.1:0-100 --live               # 2B, scene 1: EXP 1 -> delay level
+python3 tools/bootpic.py my_picture.png --live --yes                # your own boot picture
+```
+
+Presets are numbered 0–127 (1A = 0, 2B = 5) and scenes 0–2. All commands and examples:
+**[CLI reference](docs/CLI.md)**.
+
+---
+
+## Setting it up
+
+Read these in order:
+
+1. **[Install guide](docs/INSTALL.md)** — back up your presets, put the pedal in update mode, flash, check, and how to
+   go back to the official firmware.
+2. **[Build guide](docs/BUILD.md)** — this repository contains no NUX files, so the firmware image is built from the
+   official NUX V1.0.5 update on your computer (one command, plus an automatic test run).
+3. **[User guide](docs/USER_GUIDE.md)** — every feature in detail.
+
+Good to know before you start: flashing takes about 30 minutes, resets your user IRs to factory, and works for the
+**EN version of the MG-30 Gen2 on firmware V1.0.5** only.
+
+Also worth a look: **[known issues](docs/KNOWN_ISSUES.md)** and the **[changelog](docs/CHANGELOG.md)**.
+Not in this beta yet: extra delay/reverb slots and spillover between different delay/reverb models — both are still
+too heavy for the pedal's processor.
+
+---
+
+## What's in this repository
+
+| Folder | Contents |
+|---|---|
+| `docs/` | install, build, user guide, CLI reference, changelog, known issues |
+| `tools/` | firmware build, flasher, command-line editor, emulator tests |
+| `tools/fwpatch/` | the firmware patch source (C) |
+| `assets/bootlogo/` | the Scissors logo (SVG source + 800×480 boot pictures) |
+| `release/` | per-release checksums and CRC |
+| `notes/` | the reverse-engineering research log behind all of this (technical) |
+
+Scissors is an independent project. NUX and MG-30 are trademarks of their owner; this project is not affiliated with
+or endorsed by NUX.

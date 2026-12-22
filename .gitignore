@@ -1,0 +1,21 @@
+# Scissors repo: code, research notes, release docs only
+/orig/
+/backups/
+/work/
+/vm/
+/captures/
+/ghidra/
+/pyghidra_mcp_projects/
+/svd/
+/mg30-notes.zip
+/.venv/
+__pycache__/
+*.pyc
+# firmware images are never tracked (modified NUX firmware): checksums only
+*.bin
+*.iso
+*.syx
+*.jsonl
+*.pcapng
+tools/mg30_bridge
+/.claude/

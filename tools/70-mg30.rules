@@ -1,0 +1,6 @@
+# MG-30: normal mode 1fc9:8260 (USB audio+MIDI), DFU mode 9527:c157 (HID "NUX MG-30 DFU").
+# Gives the logged-in user access so quickemu/QEMU can pass it through without root.
+# Install: sudo cp tools/70-mg30.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
+SUBSYSTEM=="usb", ATTR{idVendor}=="1fc9", ATTR{idProduct}=="8260", TAG+="uaccess", MODE="0660", GROUP="kvm"
+SUBSYSTEM=="usb", ATTR{idVendor}=="9527", ATTR{idProduct}=="c157", TAG+="uaccess", MODE="0660", GROUP="kvm"
+KERNEL=="hidraw*", ATTRS{idVendor}=="9527", ATTRS{idProduct}=="c157", TAG+="uaccess", MODE="0660", GROUP="kvm"
