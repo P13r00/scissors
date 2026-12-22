@@ -18,7 +18,7 @@
 Files (backups, logs) go to ~/Scissors (set SCISSORS_HOME to change). Nothing is sent to the pedal without --live
 (the editor starts in dry-run: press l and type live)."""
 import sys, os
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))   # works through a symlink (~/.local/bin/scissors)
 VERSION = '0.2.0-beta.1'
 
 
