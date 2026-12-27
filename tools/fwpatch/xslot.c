@@ -12,15 +12,22 @@
 #include "feat.h"
 #define G18P (*(u8 **)(0x20003688u + 0x18))   /* [1] preset, [0x36] scene (ext.c G18) */
 
-static const struct xs_type XT[2][XS_NTYPES] = XS_TYPES_INIT;
+/* NX = 3 physical slots (2026-12-27, issue #2 step 2): physical slot 2 = WAH's own windows (ITCM 0x38000, DTCM 0x20028000,
+   OCRAM work 0x20204000 16 KiB). Not a user slot: X1 or X2 with EFX/MOD @WAH+replace and an allow-listed model (XS3_OK_*)
+   is placed there automatically (owner 2026-12-27: "just X1, X2 using the WAH memory"); its own slot stays free (spill may
+   use it). xslot_active/xslot_over/guard report logical X1/X2 bits; router/xslot_anchor/run use physical slots. */
+#define NX 3
+static const struct xs_type XT[NX][XS_NTYPES] = XS_TYPES_INIT;
 static const struct xs_orig XO[XS_NTYPES] = XS_ORIG_INIT;
-static const u32 STAGING[2] = { XS0_STAGING, XS1_STAGING }, FAKEPTR[2] = { XS0_FAKEPTR, XS1_FAKEPTR },
-                 FAKELIVE[2] = { XS0_FAKELIVE, XS1_FAKELIVE }, OUT[2] = { XS0_OUT, XS1_OUT }, ITCM[2] = { XS0_ITCM, XS1_ITCM },
-                 DTCM[2] = { XS0_DTCM, XS1_DTCM }, WORK[2] = { XS0_WORK, XS1_WORK }, AUX[2] = { XS0_AUX, XS1_AUX };
+static const u32 STAGING[NX] = { XS0_STAGING, XS1_STAGING, XS2_STAGING }, FAKEPTR[NX] = { XS0_FAKEPTR, XS1_FAKEPTR, XS2_FAKEPTR },
+                 FAKELIVE[NX] = { XS0_FAKELIVE, XS1_FAKELIVE, XS2_FAKELIVE }, OUT[NX] = { XS0_OUT, XS1_OUT, XS2_OUT },
+                 ITCM[NX] = { XS0_ITCM, XS1_ITCM, XS2_ITCM }, DTCM[NX] = { XS0_DTCM, XS1_DTCM, XS2_DTCM },
+                 WORK[NX] = { XS0_WORK, XS1_WORK, XS2_WORK }, AUX[NX] = { XS0_AUX, XS1_AUX, XS2_AUX };
 typedef void (*blockfn)(float *, float *, float *, float *);
 
-static struct { u32 magic; u8 typ[2], staged[2], anchor[2], active, over; u32 load; u8 model[2], zk[2]; u32 zoff[2]; u8 sg[2], sgm[2], first[2], spact, swarn, sref;
-                u8 ldm, lstop; u16 stall[2]; u32 dprev, ldprev, ldused, step_est, ldsteps, sg_est; u8 meas; } xs;   /* core7c: load timing (appended) */   /* tests: offsets 10/11/12 */
+/* layout keeps the offsets the tests read: typ +4, active +10, over +11, load +12, model +16 */
+static struct { u32 magic; u8 typ[NX], staged[NX], active, over; u32 load; u8 model[NX], anchor[NX], zk[NX]; u32 zoff[NX]; u8 sg[NX], sgm[NX], first[NX], spact, swarn, sref;
+                u8 ldm, lstop, x3own; u16 stall[NX]; u32 dprev, ldprev, ldused, step_est, ldsteps, sg_est; u8 meas; } xs;   /* core7c: load timing (appended) */
 #ifndef ZF_CHUNK
 #define ZF_CHUNK 0x400u            /* first-load bytes (zero-fill or copy) per audio block: DLY work 0x60000 -> 384 blocks = 64 ms,
    extra muted meanwhile. Was 0x2000 (core6): ~2 160 uncached SDRAM stores/block on top of the chain = estimated block
@@ -45,6 +52,15 @@ static struct { u32 magic; u8 typ[2], staged[2], anchor[2], active, over; u32 lo
 #define LD_SG_EST0 2000u           /* first guess for one 64 B stage piece (16 loads + 16 stores uncached + rebase) */
 #define LD_STALL   12000u          /* 2 s at 6000 blocks/s */
 #define GUARD_NL   4
+/* Issue #2 (2026-12-27): descriptor byte +3 flags. XF_REPLACE with anchor WAH (block 0): while the extra is active the router
+   skips the stock WAH call (in -> out) and WAH's weight leaves the load (the extra takes WAH's place). XF_TOE: the extra's
+   on/off bit follows the WAH on/off bit (live byte 0 bit 6 = off; the EXP toe switch / auto-engage write it), so the clone
+   does its own stock off/run-out. Bit 0 clear = old behaviour (byte was reserved, always 0). [EMULATED fw_xwah_tests.py] */
+#define XF_REPLACE 0x01u
+#define XF_TOE     0x02u
+static u32 w_model(int wt, int m);
+static u8 xs_repl;                  /* bit n: active extra n replaces WAH this block */
+static u32 rep_wah(const u8 *d, const u8 *live) { return (d[3] & XF_REPLACE) && d[2] == 0 ? w_model(0, live[0]) : 0; }
 static u32 xs_budget;               /* 0 = W_BUDGET; set over SysEx (M5 tuning), outside xs (not reset) */
 /* S2 runtime overrun guard: router hk_exec times the executor (CYCCNT) while extras/spill are armed -> xslot_guard().
    Over the threshold (xs_guard, 0 = budget) -> leaky counter +1, else -1; at GUARD_N the next level is shed:
@@ -199,16 +215,57 @@ static void ld_stall(int n, u32 prog) {          /* no load/stage step for slot 
     if (xs.ldsteps != prog) { xs.stall[n] = 0; return; }
     if (++xs.stall[n] >= LD_STALL) { xs.lstop |= 1u << n; xs.stall[n] = 0; }
 }
+/* ---- WAH-memory placement (issue #2 step 2, internally "X3" = physical slot 2) ------------------------------------------
+   The first of X1/X2 that is EFX/MOD, anchor WAH, REPLACE, allow-listed model runs in WAH's windows (x3src = its logical
+   slot). As soon as it is admitted (armed) the router executor runs and skips WAH; its first load writes WAH's windows only
+   once the router executor is active (x3_exec_ok). Release (descriptor gone/changed, refused, shed, flags off): WAH ctl
+   0x20002460 {wanted, loaded, requested, count, phase} gets loaded = 0xff + phase 0, its load progress 0 and its fade
+   counter (state 0x200023e8 + 0x4c + 8) = 0x7f -> FUN_edac skips the fade-out (which would run the model code in the
+   window) and reloads WAH's model muted (dry copy) before WAH's own code runs again [STATIC dec_t4_ldr.c]. */
+#define WAH_CTL   ((volatile u8 *)0x20002460u)
+#define WAH_ST    0x200023e8u
+static int x3_allowed(const u8 *d) {
+    if (d[0] != 3 && d[0] != 4) return 0;
+    unsigned long long ok = d[0] == 3 ? XS3_OK_EFX : XS3_OK_MOD; int m = d[1] & 0x3f;
+    return m && (ok >> m & 1) && XT[2][d[0] - 1].entry;
+}
+static s8 x3src = -1;                /* logical slot (0 X1, 1 X2) placed in WAH's windows this block, -1 none */
+#ifndef WAH_MEM_SLOTS
+#define WAH_MEM_SLOTS 1              /* owner 2026-12-27: one at a time -> only X1 may use WAH's memory until it is proven on HW;
+                                        2 = X1 or X2 (the code handles both; tests needed first) */
+#endif
+static const u8 *x3_desc(const u8 *pl, s8 *src) {
+    *src = -1;
+    for (int k = 0; pl && k < WAH_MEM_SLOTS; k++) {
+        const u8 *d = pl + (k ? PL_X2 : PL_X1);
+        if (d[2] == 0 && (d[3] & XF_REPLACE) && x3_allowed(d)) { *src = (s8)k; return d; }
+    }
+    return 0;
+}
+static u32 logical(u32 b) {          /* physical slot bits -> X1/X2 bits */
+    u32 r = b & 3u;
+    if ((b & 4u) && x3src >= 0) r |= 1u << x3src;
+    return r;
+}
+int router_is_active(void) __attribute__((weak));
+static int x3_exec_ok(void) { return router_is_active && router_is_active(); }
+static void x3_release(void) {
+    if (!xs.x3own) return;
+    xs.x3own = 0; xs.typ[2] = 0; xs.sg[2] = 0; xs.zk[2] = 0; xs.staged[2] = 0xff;
+    WAH_CTL[1] = 0xff; WAH_CTL[4] = 0;
+    *(volatile u32 *)(WAH_ST + 0x2c) = 0; *(volatile u32 *)(WAH_ST + 0x30) = 0;
+    *(volatile u32 *)(WAH_ST + 0x4c + 8) = 0x7f;
+}
 u32 xslot_prepare(void) {
     rt_init();
-    if (xs.magic != 0x58534c54u) { memset(&xs, 0, sizeof xs); xs.magic = 0x58534c54u; xs.staged[0] = xs.staged[1] = 0xff; xs.step_est = LD_STEP_EST0; xs.sg_est = LD_SG_EST0; }
+    if (xs.magic != 0x58534c54u) { memset(&xs, 0, sizeof xs); xs.magic = 0x58534c54u; xs.staged[0] = xs.staged[1] = xs.staged[2] = 0xff; xs.step_est = LD_STEP_EST0; xs.sg_est = LD_SG_EST0; }
     const u8 *pl = ext_payload_current();
     const u8 *live = FW_LIVE_PTR;
     xs.active = 0; xs.over = 0;
     u32 load = chain_load(live);
     int xon = feat_on(FEAT_XSLOT), son = feat_on(FEAT_SPILL);
     u32 key = 0x100u | (u32)(G18P[1] & 0x7f) << 2 | (G18P[0x36] & 3);
-    if (gd.key != key) { gd.key = key; gd.shed = 0; gd.ovc = 0; xs.lstop = 0; xs.stall[0] = xs.stall[1] = 0; xs.dprev = 0; xs.meas = 0; }   /* S2: new preset/scene -> full set again */
+    if (gd.key != key) { gd.key = key; gd.shed = 0; gd.ovc = 0; xs.lstop = 0; xs.stall[0] = xs.stall[1] = xs.stall[2] = 0; xs.dprev = 0; xs.meas = 0; }   /* S2: new preset/scene -> full set again */
     {   /* (3) measured room for load/stage work in this block */
         u32 base = xs.dprev > xs.ldused ? xs.dprev - xs.ldused : 0;   /* ldused = previous block's load work (in dprev) */
         if (base < load) base = load;
@@ -217,30 +274,40 @@ u32 xslot_prepare(void) {
         xs.ldprev = xs.ldused; xs.ldused = 0; xs.ldm = 0;
     }
     if (gd.shed >= 1) son = 0;
-    xs.spact = 0; xl_cur = 0;
-    if (!xon && !son) { xs.swarn = xs.sref = 0; spill_reset(0); spill_reset(1); sp.init[0] = sp.init[1] = 0; xs.load = load; return 0; }   /* stock chain */
-    for (int n = 0; n < 2; n++) {
-        const u8 *d = xon && pl ? pl + (n ? PL_X2 : PL_X1) : 0;
+    xs.spact = 0; xl_cur = 0; xs_repl = 0;
+    if (!xon && !son) { xs.swarn = xs.sref = 0; spill_reset(0); spill_reset(1); sp.init[0] = sp.init[1] = 0; xs.load = load; x3_release(); return 0; }   /* stock chain */
+    int wah_free = 0, x3arm = 0;                                /* WAH weight already taken off / WAH's windows in use */
+    s8 src; const u8 *dw = x3_desc(xon ? pl : 0, &src);
+    if (src != x3src && xs.x3own) x3_release();                 /* a different X slot (or none) wants WAH's windows: fresh */
+    x3src = src;
+    for (int n = 0; n < NX; n++) {
+        const u8 *d = n == 2 ? dw : n == x3src ? 0 : xon && pl ? pl + (n ? PL_X2 : PL_X1) : 0;   /* placed one: phys. slot 2 */
         if (d && !d[0]) d = 0;
         int is_sp = 0;
-        if (!d) {                                               /* X slot n free -> spill of type n may use it */
+        if (n == 2) {
+            if (!d) { xs.typ[2] = 0; continue; }
+        } else if (!d) {                                        /* X slot n free -> spill of type n may use it */
             const u8 *s = spill_prepare(n, live, d, son);
             if (s == (const u8 *)1) continue;                   /* idle clone keeps its loaded state */
             if (s) { d = s; is_sp = 1; }
-        } else spill_prepare(n, live, d, 0);
+        } else if (n < 2) spill_prepare(n, live, d, 0);
         int t = d ? (int)d[0] - 1 : -1;
         if (t < 0 || t >= XS_NTYPES || d[2] > 11 || xs_data_ok != 1 || (t >= 2 && !(d[1] & 0x3f))) { xs.typ[n] = 0; continue; }   /* EFX/MOD model 0 = bypass (stock reloads 1) */
-        if (!is_sp && gd.shed >= 3 - n) { xs.over |= 1u << n; continue; }   /* S2: shed (level 2 = X2, 3 = X1) */
-        if (xs.lstop >> n & 1) { if (!is_sp) xs.over |= 1u << n; continue; }   /* core7c: load stalled -> refused */
+        if (!is_sp && gd.shed >= 3 - (n == 2 ? x3src : n)) { xs.over |= 1u << n; if (n == 2) xs.typ[2] = 0; continue; }   /* S2: shed (level 2 = X2, 3 = X1; logical) */
+        if (xs.lstop >> n & 1) { if (!is_sp) xs.over |= 1u << n; if (n == 2) xs.typ[2] = 0; continue; }   /* core7c: load stalled -> refused */
         u32 wx = W_XS_OVH;                                      /* over budget -> stays bypassed (newest = X2 first) */
         if (!is_sp) wx += WX(t, d[1]);
         else if (sp.tail[n] >= 0) wx += WX(t, sp.held[n]);   /* F3: only the running tail costs extra */
-        if (load + wx > xslot_budget()) {                       /* spill: back to stock, own warning bit (F4) */
+        u32 rw = is_sp || wah_free ? 0 : rep_wah(d, live);      /* #2: replacing WAH frees its weight (counted in chain_load) once */
+        if (load + wx - rw > xslot_budget()) {                  /* spill: back to stock, own warning bit (F4) */
             if (is_sp) { spill_reset(n); xs.sref |= 1u << n; } else xs.over |= 1u << n;
+            if (n == 2) xs.typ[2] = 0;
             continue;
         }
+        if (rw) wah_free = 1;
+        if (n == 2) { x3arm = 1; xs.x3own = 1; }               /* from here on WAH's windows belong to X3 (router skips WAH) */
         if (is_sp) xs.sref &= ~(1u << n);
-        load += wx;
+        load += wx - rw;
         const struct xs_type *T = &XT[n][t];
         const struct xs_orig *o = &XO[t];
         if (xs.typ[n] != t + 1) {                                 /* new type in this slot: fresh state */
@@ -258,9 +325,10 @@ u32 xslot_prepare(void) {
         if (!xs.sg[n] && !xs.zk[n] && want != xs.staged[n] && (xs.first[n] || loader_idle(T))) { xs.sgm[n] = (u8)want; xs.sg[n] = 1; }
         u32 prog = xs.ldsteps;
         if (xs.sg[n] && ld_go_sg()) { u32 t0 = LD_CYC; stage_step(n, t); ld_done(t0, 0); }
-        fl[o->byte] = (u8)((d[1] & 0x40) | (xs.staged[n] == 0xff ? want : xs.staged[n]));   /* clone sees a fully staged model */
+        u8 offb = !is_sp && (d[3] & XF_TOE) ? (live[0] & 0x40) : (d[1] & 0x40);   /* #2: toe switch = WAH on/off bit */
+        fl[o->byte] = (u8)(offb | (xs.staged[n] == 0xff ? want : xs.staged[n]));   /* clone sees a fully staged model */
         if (xs.first[n]) {                   /* first use (windows empty): stage, then load the record, muted until done */
-            if (xs.sg[n] || xs.staged[n] == 0xff) { xs.anchor[n] = d[2]; xs.model[n] = (u8)want; xs.ldm |= 1u << n; ld_stall(n, prog); xl_cur |= (u8)(1u << 2 * n); continue; }
+            if (xs.sg[n] || xs.staged[n] == 0xff || (n == 2 && !x3_exec_ok())) {   /* X3: no window write before the router owns the chain */ xs.anchor[n] = d[2]; xs.model[n] = (u8)want; xs.ldm |= 1u << n; ld_stall(n, prog); xl_cur |= (u8)(1u << 2 * n); continue; }
             int m = xs.staged[n];
             u8 *ctl = (u8 *)T->ctl; ctl[0] = ctl[1] = ctl[2] = (u8)m;   /* wanted/loaded/requested (as the boot load) */
             xs.zk[n] = 1; xs.zoff[n] = 0; xs.first[n] = 0;           /* record triple index + 1 */
@@ -287,9 +355,10 @@ u32 xslot_prepare(void) {
         xs.stall[n] = 0;
         if (xs.sg[n]) xs.ldm |= 1u << n;                       /* re-staging a new model while the old one runs */
         xs.anchor[n] = d[2]; xs.model[n] = xs.staged[n];          /* the model the clone actually runs (lane-B dry rule) */
-        if (is_sp) xs.spact |= 1u << n; else xs.active |= 1u << n;
+        if (is_sp) xs.spact |= 1u << n; else { xs.active |= 1u << n; if ((d[3] & XF_REPLACE) && !d[2]) xs_repl |= (u8)(1u << n); }
         xl_cur |= (u8)(3u << 2 * n);
     }
+    if (!x3arm) x3_release();                                   /* X3 gone (or refused): WAH reloads its own model */
     xs.load = load;
     /* F4 prediction: spill armed for type k, X slot k free, no tail running -> would the current model fit as a tail? */
     xs.swarn = 0;
@@ -298,18 +367,22 @@ u32 xslot_prepare(void) {
         if ((d && d[0]) || (sp.init[k] && sp.tail[k] >= 0)) continue;
         if (load + WX(k, live[XO[k].byte]) + W_XS_OVH > xslot_budget()) xs.swarn |= 1u << k;
     }
-    return xs.active | (son ? 0x80u : 0u) | (xs.ldm ? 0x40u : 0u);   /* bit 7: M8 armed -> router executor always on (no stock
+    return xs.active | (son ? 0x80u : 0u) | (xs.ldm ? 0x40u : 0u) | (x3arm ? 0x20u : 0u);   /* bit 5: X3 armed -> router
+       executor on (WAH must never run from the stock executor while X3 holds its windows) */   /* bit 7: M8 armed -> router executor always on (no stock
        handover at a change); bit 6: staging/loading only -> router times the block for the guard, executor stays stock */
 }
 
 /* admission for a candidate payload (editor / GUI): returns the load, *over = bits refused (same rule as prepare) */
 u32 xslot_eval(const u8 *live, const u8 *pl, u32 *over) {
-    u32 load = chain_load(live), o = 0;
-    for (int n = 0; n < 2 && pl; n++) {
-        const u8 *d = pl + (n ? PL_X2 : PL_X1); int t = (int)d[0] - 1;
+    u32 load = chain_load(live), o = 0; int wah_free = 0;
+    s8 src; const u8 *dw = x3_desc(pl, &src);
+    for (int n = 0; n < NX && pl; n++) {                        /* same order as prepare: placed slot last */
+        const u8 *d = n == 2 ? dw : n == src ? 0 : pl + (n ? PL_X2 : PL_X1);
+        if (!d) continue;
+        int t = (int)d[0] - 1;
         if (t < 0 || t >= XS_NTYPES || d[2] > 11) continue;
-        u32 wx = WX(t, d[1]) + W_XS_OVH;
-        if (load + wx > xslot_budget()) o |= 1u << n; else load += wx;
+        u32 wx = WX(t, d[1]) + W_XS_OVH, rw = wah_free ? 0 : rep_wah(d, live);
+        if (load + wx - rw > xslot_budget()) o |= 1u << (n == 2 ? src : n); else { load += wx - rw; if (rw) wah_free = 1; }
     }
     if (over) *over = o;
     return load;
@@ -321,7 +394,7 @@ int xslot_model_count(int t) { return t >= 0 && t < XS_NTYPES ? (int)XO[t].n : 0
 u32 xslot_spill_warn(void) { return xs.magic == 0x58534c54u ? (u32)(xs.swarn | xs.sref << 2) : 0; }
 static int guard_level_has(int l) {
     if (l == 1) return xs.spact || spill_engaged(0) || spill_engaged(1);
-    return ((xs.active | xs.ldm) >> (3 - l)) & 1;
+    return (logical(xs.active | xs.ldm) >> (3 - l)) & 1;
 }
 void xslot_guard(u32 cycles) {
     if (cycles > 2000000u) return;                                /* CYCCNT reset inside the window (SDK delay) */
@@ -335,12 +408,13 @@ void xslot_guard(u32 cycles) {
 }
 u32 xslot_shed(void) { return gd.shed | (gd.events & 0xffffffu) << 8; }   /* S2 report: level | events << 8 */
 void xslot_set_guard(u32 g) { xs_guard = g; }
-u32 xslot_over(void) { return xs.magic == 0x58534c54u ? xs.over : 0; }     /* bit n: extra n refused (budget) -> M7 warning */
+u32 xslot_over(void) { return xs.magic == 0x58534c54u ? logical(xs.over) : 0; }     /* bit n: extra n refused (budget) -> M7 warning */
 u32 xslot_load(void) { return xs.load; }     /* weight meter (instr/block) */
 void xslot_set_budget(u32 b) { xs_budget = b; }
 u32 xslot_budget(void) { return xs_budget ? xs_budget : W_BUDGET; }
-u32 xslot_active(void) { return xs.magic == 0x58534c54u ? xs.active : 0; }
+u32 xslot_active(void) { return xs.magic == 0x58534c54u ? logical(xs.active) : 0; }
 
+int xslot_replaced(int id) { return id == 0 && xs.magic == 0x58534c54u && ((xs_repl & xs.active) || xs.x3own) ? 1 : 0; }   /* #2 */
 int xslot_anchor(int n) { return (xs.active >> n) & 1 ? xs.anchor[n] : -1; }
 
 /* Lane B = wet only, same method as the router (click fix 2026-12-18): the model's internal dry target stays 1 (it glides

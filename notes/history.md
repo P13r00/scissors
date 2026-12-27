@@ -368,3 +368,12 @@ Owner notes: details are in the export file names. k done, but no export possibl
 - 2026-12-21: core7c test 1: editor flicker persists (edprobe: not page 0); big knob push/tilt mapped [HW]; core7d spec queued.
 - 2026-12-21: core7c tests 2 (EXP OK) + 3 (xslot: no freeze, guard sheds X1 on overrun, extra never active) [HW].
 - 2026-12-21: flags ui,edit,exp,home,theme saved as default; redraw profile [EMULATED] (fw_draw_prof.py), core7d plan in fw_spec.md.
+- 2026-12-27 issue #2 static pass: WAH = overlay slot (flex = xslot clone at entry 0), GATE fixed routine (drop) -> fw_spec.md
+- 2026-12-27 issue #2 step 1 (+replace/+toe @WAH) [EMULATED] build xw, fw_xwah_tests ALL OK; step 2 X3 feasibility: EFX/MOD 29/35 fit WAH's 16K OCRAM
+- 2026-12-27 issue #2 step 2: X3 (EFX/MOD in WAH's windows) built [EMULATED] (xw; x3full links), fw_xwah_tests 17 ALL OK; mg30ed X3=
+- 2026-12-27 X3: param sweep OK (58 models <= 0x3060); xslot regression on xw ALL OK (xslot, click, spill, spill F3, guard, loadtime [offsets updated for NX=3], router, mg30ed)
+- 2026-12-27 issue #2 rework (owner): no X3; X1 EFX/MOD @WAH+replace runs in WAH's memory (X1 only); fw_xwah_tests 18 ALL OK; mg30ed X3= removed
+- 2026-12-27 extra-cost cause [EMULATED]: clone hot state + blob .bss in uncached SDRAM (~16k of +24k); moved to DTCM (XHOT/XEXTRA, RAM 0x20037000) -> +8.2k ~= weight; Unicorn mem hooks miss VFP loads (fw_xcost.py counts from decode)
+- 2026-12-27 full regress x3full (Scissors features + xslot + DTCM state) ALL OK, REGRESS_OK; loadtime heavy/light check now compares blocks to engage
+- 2026-12-27 [HW] DTCM gap 0x20030c00-0x2003ffff unchanged over owner use (0/62464 B), noise content -> free; 0x200270c0 gap in use
+- 2026-12-27 GitHub #1: editor follows unit scene (CC 80) / preset (PC) [HW: unit sends both on footswitch/preset change]; mg30tui_tests 53 OK; external CTRL switch untested

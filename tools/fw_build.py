@@ -7,7 +7,7 @@
 Layout [STATIC] (notes/firmware.md I2, fw_spec.md M1):
   veneers   ITCM 0x2c0-0x3fb  (vector entries for IRQ >= 160: do not exist on RT1052, all = DefaultISR 0x29659)
   blob      ITCM 0x30400-0x37fff (zero padding after app code 0x30213; 0x38000+ = overlay slot windows)
-  blob RAM  SDRAM 0x81fb0000-0x81fbffff (NOLOAD, self-initialised by rt_init)
+  blob RAM  DTCM 0x20037000-0x2003ffff (NOLOAD, self-initialised by rt_init; was SDRAM 0x81fb0000 until 2026-12-27)
 Every hook goes through a guarded veneer: blob magic at ITCM 0x30400 -> blob fn; else blob magic in XIP flash
 (0x60070400) -> copy blob flash->ITCM once (header version bit31 set = self-copied) -> blob fn; else -> stock target.
 Outputs: MG-30_EN_GEN2_V1.0.5_<name>.bin (NUX DFU container), stream_t4.bin, master_t4_code.bin, blob.elf/.map,
@@ -24,7 +24,7 @@ OUT = ROOT + 'work/fw_patched/'
 VEN_LO, VEN_HI = 0x2c0, 0x3fc
 BLOB_LO, BLOB_HI = 0x30400, 0x38000
 BLOB_ALL = BLOB_HI - BLOB_LO
-RAM_LO, RAM_LEN = 0x81fb0000, 0x10000
+RAM_LO, RAM_LEN = 0x20037000, 0x9000   # 2026-12-27: blob .bss in free DTCM (was SDRAM 0x81fb0000, uncached)
 APP_END = 0x30214
 DEFAULT_ISR = 0x29659
 MAGIC = 0x4D473358

@@ -22,7 +22,7 @@ print = functools.partial(print, flush=True)
 RT, SYM = XT.RT, XT.SYM
 SDR, SDW = (int(v) for v in os.environ.get('MEMCOST', '40,30').split(','))
 WB = int(re.search(r'#define W_BUDGET (\d+)', open(_REPO + '/tools/fwpatch/weights.h').read()).group(1))
-XS = SYM['xs']; ACT, OVER, LDM, LSTOP, STALL, DPREV, LDUSED, STEP_EST, STEPS = 10, 11, 37, 38, 40, 44, 52, 56, 60
+XS = SYM['xs']; ACT, OVER, LDM, LSTOP, STALL, DPREV, LDUSED, STEP_EST, STEPS = 10, 11, 52, 53, 56, 64, 72, 76, 80   # xs layout with NX = 3 (2026-12-27; ctypes-checked)
 LD_STALL = 12000
 fails = 0
 def check(c, m):
@@ -37,7 +37,9 @@ REF = RT.make(False); LIVE = REF.r8(RT.RR.LIVE, 0x8e)
 # 0x80640000/0x80650000, data pack 0x80660000; blob .bss 0x81fb0000 (xs, sp, ...). Backed as MMIO (python bytearray):
 # memory hooks would instrument the TBs and trigger the IT-state bug, MMIO callbacks do not. Stock chain SDRAM (delay lines
 # of the original blocks) is part of K.
-MMIO_RAM = ((0x80580000, 0xf0000), (0x81fb0000, 0x10000))
+_ram = [l for l in open(RT.P + 'link.ld').read().splitlines() if 'RAM (rw)' in l][0]
+_ram_lo = int(_ram.split('ORIGIN =')[1].split(',')[0], 16)
+MMIO_RAM = ((0x80580000, 0xf0000),) + (((0x81fb0000, 0x10000),) if _ram_lo >= 0x80000000 else ())   # 2026-12-27: .bss in DTCM
 def mmio_ram(a, base, size, on_r, on_w):
     mem = bytearray(a.r8(base, size)); a.uc.mem_unmap(base, size)
     def rd(uc, off, sz, u): on_r(uc, 0, base + off, sz, 0, u); return int.from_bytes(mem[off:off + sz], 'little')
@@ -102,11 +104,13 @@ if 'xl' in SYM:                                            # core7d first-load t
     check(max(t['ph'][1]['max'], t['ph'][2]['max']) == lm or not lm, 'trace load-phase max %d == measured %d' % (max(t['ph'][1]['max'], t['ph'][2]['max']), lm))
 print('== (2) heavy chain: base ~12k under the budget')
 K2 = WB - 12000 - OVH
-a, st = setup(K2); rec2 = []; run(a, st, 400, rec2)
+a, st = setup(K2); rec2 = until_active(a, st, 6000)
 ld2 = [r for r in rec2 if r[1]]; mx2 = max(r[0] for r in ld2) if ld2 else 0
-s1 = rec[min(399, len(rec) - 1)][3]
 check(ld2 and mx2 <= WB, 'heavy: every load-phase block <= W_BUDGET: max %d (K %d)' % (mx2, K2))
-check(0 < rec2[-1][3] <= s1 + 50 or rec2[-1][2] & 1, 'heavy: load progresses, never faster than light (%d steps in 400 blocks vs %d light; 1 KB/block cap)' % (rec2[-1][3], s1))
+# 2026-12-27: compare blocks until engaged, not step counts: step size scales with the room, so a heavy chain makes MORE,
+# smaller steps (the old check only passed while the SDRAM .bss made every block costlier)
+check(rec2[-1][2] & 1 and len(rec2) >= N1, 'heavy: load completes, never sooner than light (%d blocks vs %d light, %d vs %d steps)' % (
+    len(rec2), N1, rec2[-1][3], rec[-1][3]))
 print('== (3) no room: base just under the budget (no guard shed) but room < one step')
 K3 = WB - 3700 - OVH                                  # + ~5.3k per-block xslot overhead -> base ~WB-3.7k: room 0, not shed
 a, st = setup(K3); rec3 = []; run(a, st, 60, rec3)

@@ -851,3 +851,123 @@ tools/fw_move9_tests.py ALL OK. Checklist notes/core7d_tests.md.
   direct BL across). Full repaint `[EMULATED]` tools/fw_xip_share.py: XIP instr 1 152 806 -> 14 465 (35% -> 0%);
   remaining uncached traffic = FB writes ~326k (fw_sdram_share.py), like stock. Blob free 7332 -> 4948 B.
 - Instrumentation kept (hdbg, ui_dbg_f/ch, `dev.py homedbg`).
+
+## 2026-12-27 Issue #2 (flexible WAH/GATE) — static pass `[STATIC]`
+Sources: work/fw_1.0.5/ghidra/dec_t4_slots.c (FUN_14ae0), dec_t4_blk.c (FUN_274b0), firmware.md "B4"/loader notes.
+- WAH (block-table entry 0, `mg_slot_wah` 0x14ae0) = a normal overlay slot: same loader as EFX/MOD/DLY/RVB (`FUN_ee3c`
+  records of 0x3c B x 6 models, `FUN_edac` state machine, then calls the model fn ptr at ctl+0x40). On/off = live byte 0
+  bit6 (set = off), checked inside the slot fn; the toe switch/EXP auto-engage (`FUN_11348`) writes that byte, not the
+  table entry -> a replacement fn at entry 0 can read the same bit = toe-switch-engaged replacement `[HYPOTHESIS]`.
+- Models are position-dependent (linked per slot) -> EFX/MOD records cannot be loaded into the WAH windows as they are.
+  Hosting another type in WAH = running an xslot-style relocated clone instead of `mg_slot_wah` (same swap as srmix entry 10).
+  That is functionally an xslot extra anchored at WAH with WAH bypassed. Real gains over plain xslot: (a) WAH's own
+  ITCM/DTCM/work windows could become a 3rd extra slot (memory, not CPU); (b) toe-switch control. CPU gain only the WAH
+  weight (1.4k-2.9k cycles `[HW]`); BYPASS (model 0) frees it today.
+- GATE (entry 5, `mg_block_gate` 0x274b0, 232 B) = fixed resident routine, not an overlay: live+5 bit6 on/off, +0x32
+  threshold index into a table, +0x33 release, detector `FUN_275b0`. No model windows -> nothing to host; swapping its fn
+  only removes the gate, and its cycles are inside the ~20k resident (not measured separately). Not worth it.
+- Dependency correction: the issue says "after the xslot first-load fix", but the core7d trace `[HW]` 12-22 showed first load
+  is fine and the RUNNING extra costs ~29k vs its weight -> #2 depends on the extra-slot weight/cost fix (queue).
+- Recommendation: GATE dropped. WAH: fold into xslot as (1) anchor @WAH (+ optional toe-switch engage), (2) later a 3rd
+  extra using WAH's windows; only after the extra-cost fix. Next check (emulator): xslot anchor at block 0 + WAH bypass
+  bit-exact vs EFX at the same position.
+
+## 2026-12-27 Issue #2 step 1 — extra in WAH's place `[EMULATED]` (build `xw` = router, ext, xslot; not flashed, not in Scissors)
+- X descriptor byte +3 (was reserved, 0): bit0 **REPLACE** (anchor WAH only): while the extra is active the router skips the stock
+  WAH call (in -> out, router.c run()) and WAH's weight leaves the load (xslot.c rep_wah, also in xslot_eval); bit1 **TOE**: the
+  clone's on/off bit = live byte 0 bit 6 (WAH on/off, written by the EXP toe switch / auto-engage) -> stock off/run-out of the model.
+  While the extra is still loading (first load, ~64 ms) or refused, WAH runs stock. Flags 0 = old behaviour.
+- tools/fw_xwah_tests.py (8, in dev.py regress after fw_xslot_tests): replace == "WAH off + extra" bit-exact; differs from
+  "WAH on + extra" (1.16); load = chain - WAH weight + extra (82 540 vs 84 142); toe off == stock chain with WAH off (0);
+  toe on before the note == replace from start (0). fw_xslot_tests + fw_router_tests on xw: ALL OK.
+  Note: EFX 12 (hard clipper) makes anything before it inaudible (WAH on/off diff 1e-33) -> tests use EFX 3.
+- mg30ed: `xslot P S X1=EFX:3@WAH+replace+toe` (options only with @WAH; budget subtracts WAH weight, also for a stored other slot).
+
+## 2026-12-27 Issue #2 step 2 — WAH memory as a 3rd extra slot (X3): feasibility `[EMULATED]` / design
+- WAH slot windows (model records, tools/fw_workfoot.py): ITCM 0x38000 (4K), DTCM 0x20028000 (4K), OCRAM 0x20204000 (16K work).
+  EFX/MOD stock: same 4K+4K + OCRAM 32K window; DLY/RVB need 128K/256K OCRAM (+384K SDRAM DLY) -> X3 = EFX/MOD only.
+- Footprint per model (400 blocks pluck, highest offset read/written + record copies; work/p7/workfoot_efx_mod.txt):
+  **EFX 29/35 and MOD 29/35 fit 16K** with no other OCRAM/SDRAM access. Not fitting: EFX 8, 12, 24, 30, 32, 35; MOD 4, 10, 12,
+  15, 23, 27 (some only touch the shared page 0x20200000/0x20201000, as for X1/X2). Caveat: footprint may grow with params
+  (depth/time) -> X3 needs a per-model allow-list + param sweep before use. Unicorn: hook only address ranges (global mem hooks
+  break IT blocks -> EFX crashed at 0x3886 with a global hook).
+- Gain over X1/X2: work RAM in on-chip OCRAM (bufferable) instead of uncached SDRAM -> cheaper per access `[HYPOTHESIS]`;
+  related: X1/X2 EFX/MOD clone work = uncached SDRAM vs stock OCRAM is a candidate cause of the extra running cost (~29k
+  vs weight, core7d xtrace) — test with an emulator access count + one HW cpu measure before the weight fix.
+- Design (not built): X3 exists only while REPLACE@WAH is active; descriptor 11 B at PL 0x59..0x63 (type 3/4, model, flags,
+  7 param bytes); clones for slot "8" with XWIN 0x38000/0x20028000, work rebased to 0x20204000 (len 0x4000; models outside the
+  allow-list refused); on X3 exit force a WAH reload (ctl loaded = 0xff -> stock FUN_edac reloads, WAH windows overwritten).
+  Space: ITCM assets 0x36000..0x38000 have ~1.4K left, X3 EFX+MOD clones ~2K -> fixed section in the blob (xw blob free 12K;
+  full builds less). fw_slot_clone.py: Clone(typ, x) + xaddr() per X slot -> add x = 8 with OCRAM work mapping.
+
+## 2026-12-27 Issue #2 step 2 — X3 built `[EMULATED]` (build `xw`; also links in a full image `x3full`: blob free 1 772 B; not flashed)
+- **X3 = 3rd extra slot in WAH's own windows** (ITCM 0x38000, DTCM 0x20028000, OCRAM work 0x20204000 16 KiB). EFX/MOD only,
+  allow-listed models (29 + 29, fw_slot_clone.py X3_OK from tools/fw_workfoot.py). Payload PL_X3 0x59..0x62: type (3 EFX, 4 MOD),
+  model, flags (bit1 TOE), 7 params. X3 always replaces WAH (its weight freed once, shared with X1/X2 +replace).
+- fw_slot_clone.py: slot 8 (XWIN/XWORK/XAUX 0x80668000), work-dst records clamped to 16 KiB, clones for EFX/MOD only,
+  ASSETS_LO 0x36000 -> 0x35800 (blob -2 KiB), data pack max 0x8000 (SDRAM home must end below XAUX[8]); header XS2_*, XS3_OK_*.
+  `fw_slot_clone.py test EFX|MOD - 8`: all allow-listed models bit-exact vs the original slot, also with the original slot's
+  memory garbled (work/p7/x3_clone_efx.txt, x3_clone_mod.txt).
+- xslot.c NX = 3 (state layout keeps the test offsets typ +4, active +10, over +11, load +12, model +16). X3 lifecycle:
+  admitted = **armed** -> xs.x3own, prepare returns bit 5 -> router executor runs and skips WAH (also while X3 stages/loads,
+  muted); first load writes WAH's windows only once router_is_active() (router executor owns the chain, not pending).
+  Not armed any more (descriptor gone, refused, shed level 1, flag off) -> x3_release(): WAH ctl 0x20002460 loaded = 0xff,
+  phase 0, load progress (state 0x200023e8 +0x2c/+0x30) 0, fade counter (+0x54) = 0x7f -> FUN_edac skips the fade-out (which
+  would run model code from the window) and reloads WAH muted. Guard: X3 sheds at level 1 with the spill tails.
+- Release sounds like a stock WAH model change: the stock builder sees WAH reloading -> whole-chain stock fade (tails dip)
+  for ~70 blocks, then rebuild [EMULATED]. Known limitation (X1 +replace has no dip: WAH never reloads).
+- tools/fw_xwah_tests.py now 17 checks ALL OK: X3 EFX 3 == X1 EFX 3 @WAH+replace bit-exact; CMP OCRAM untouched; load equal;
+  MOD 3 audible; EFX 8 refused (over bit 2) == stock; X1 DLY + X3 both active (budget raised); release: 0 instructions in
+  WAH's window until WAH reloaded, WAH ctl back to wanted == loaded, output converges to the X1 path.
+- mg30ed: `xslot P S X3=EFX:3[+toe] | X3=MOD:5 | X3=off` (allow-list read from xslot_assets.h; stored X3 counts in the budget).
+- Param sweep `[EMULATED]` tools/fw_x3_sweep.py (work/p7/x3_sweep.txt): all 58 allow-listed models with params all 0 / all 100 /
+  each 100 alone, 1200 blocks: max footprint 0x3060 (EFX 4, MOD 19) <= 16 KiB, no outside access -> allow-list unchanged.
+- Not done: UI (ui.c / ui_gfx.c / ui_edit.c / TUI only know X1/X2 -> X3 invisible on the unit and in the TUI); unit test. HW only after the extra-cost fix (queue 2c) — X3 work RAM is on-chip, so a
+  cost measure of X3 vs X1 for the same EFX model on the unit would also test the uncached-SDRAM hypothesis directly.
+
+## 2026-12-27 Issue #2 step 2 — REWORK (owner): no X3, only X1/X2; one at a time `[EMULATED]` (build xw, not flashed)
+- Owner: "just X1, X2 using the WAH memory", then "one at a time: X1 in the WAH slot before X2". Supersedes the X3/PL_X3
+  design above (PL_X3 removed, payload 0x59.. free again; mg30ed `X3=` removed).
+- Rule: **X1** with EFX/MOD **@WAH+replace** and an allow-listed model runs in WAH's own memory (internal physical slot 2,
+  same machinery as the X3 build: clones, 16 KiB clamp, arming/router skip, safe WAH release). Any other X1/X2 setting runs
+  in its own memory as before. `WAH_MEM_SLOTS 1` (xslot.c) = X1 only; 2 would allow X2 too (code handles it, untested).
+  X1's own memory stays free meanwhile (spill DLY may use it). xslot_active/xslot_over (UI, XINFO) and the guard shed levels
+  report logical X1/X2; router/anchors use physical slots. Switching X1's placement (e.g. model to a non-listed one)
+  releases WAH's windows first (WAH reloads safely; then runs stock during the new model's first load, step-1 rule).
+- tools/fw_xwah_tests.py rewritten (18 checks ALL OK): X1 in WAH memory == X2 same descriptor in own memory == "WAH off +
+  extra" (bit-exact); CMP OCRAM untouched; load; MOD 3; EFX 8 -> own memory; toe off/on; X1 (WAH mem) + X2 DLY; X1 + X2 both
+  @WAH+replace (only X1 in WAH memory, WAH weight once); release safe (0 instructions in WAH's window before reload) and WAH
+  plays again; placement switch safe.
+- mg30ed: `X1=EFX:3@WAH+replace[+toe]` reports "(runs in WAH's memory)" when it qualifies. TUI/unit UI: no change needed
+  (still X1/X2).
+- HW plan (after the extra-cost fix): one test, X1 EFX 3 @WAH+replace on a light preset, guard on; then the CPU measure
+  WAH memory vs own memory (X1 EFX 8 vs EFX 3 is not comparable -> use X2 for the own-memory reference). X2 only after that.
+
+## 2026-12-27 Extra-cost fix (X1/X2 running cost) — cause + fix `[EMULATED]`, HW pending
+- MPU decoded `[EMULATED]` tools/fw_mpu_dump.py (runs FUN_f020, decodes RBAR/RASR): ITCM 0..0x1ffff + DTCM normal WB;
+  SDRAM 0x80000000 (1 GiB), flash, OCRAM 0x20200000 = device (uncached); ITCM above 0x20000 also device (TCM: no effect).
+- **Unicorn memory hooks miss VFP loads/stores** (a DLY model runs 399 vldr per block, ~1 read hooked) -> every earlier
+  access count (fw_xslot_memcost.py, fw_sdram_share.py) undercounted reads. tools/fw_xcost.py counts accesses from a code
+  hook (capstone decode + effective address from registers).
+- Cause: X1 = DLY 1 @AMP (core7d HW case, +29k cycles/block measured vs weight 8 480): estimate (CPI 1.76, uncached read 40,
+  write 30) **+24.1k** = instructions 6.4k + delay line 1.4k + **clone hot state in SDRAM** (fakeptr/fakelive/out/ctl/par,
+  246 accesses, ~8.5k) + DLY 'extra' region (0.6k) + **blob .bss in SDRAM** (rs 97, xs 45, ext 17 reads..., ~6.6k).
+  Stock keeps the same state in DTCM.
+- Free DTCM `[STATIC]`: stock init ranges (fw_initemu) 0x20000000-0x2000b12e, ZI 0x2000b800-0x20020b6b, 0x20020b80-0x200214bf,
+  stack top 0x20027000 (MSP), 0x20027000-0x200270bf, 0x200273a0-0x20027ac7, 0x20030000-0x20030bff (copied); **no literal
+  load into 0x200270c0-0x2002739f, 0x20027ac8-0x20027fff, 0x20030c00-0x2003ffff** (fw_litref). **[HW] 2026-12-27 (Scissors
+  195D6B95): 0x20030c00-0x2003ffff content = power-on noise (entropy ~5.4 bits/B like the unused X windows; in-use ZI shows
+  floats), tools/mg30_dtcmsnap.py snapshots before/after owner use (presets, scenes, DLY/RVB, EXP + toe, editor, unsaved
+  edit): 0 of 62 464 bytes changed (work/p7/dtcm_A.bin, dtcm_B.bin). Gap 0x200270c0: 1 sample changed = IN USE (not used
+  by the fix). Not exercised: QuickTone/USB preset writes, flash saves, IR/NAM upload.** Earlier plan:
+  `mg30_winscan.py --live --dtcm` (read-only PEEK, two passes while the unit is used; random power-on TCM content is
+  normal, CHANGING content = in use).
+- Fix (build convention: no new flag needed, placement only): fw_slot_clone XHOT 0x20031000/0x20032000/0x20033000 (fakeptr,
+  fakelive, out, ctl/par per type, 0xc00 each), XEXTRA 0x20034000/0x20035000 (DLY OCRAM part); staging stays SDRAM (cold).
+  fw_build RAM 0x20037000 len 0x9000 (blob .bss; x3full 24.5 KiB) — rt_init's ITCM boot token works unchanged.
+  Result fw_xcost.py: **extra DLY 1 = +8.2k cycles/block (was 24.1k) ~= its weight 8 480**; base chain -2.4k (router state).
+  Tests updated for the layout: fw_xslot_loadtime_tests (MMIO model drops .bss when it is in DTCM), fw_warmboot_tests
+  (blob RAM from link.ld).
+- Not changed: clone WORK RAM stays SDRAM (DLY: same as stock; RVB/EFX/MOD stock work is OCRAM = also device -> similar
+  class, cost unknown until HW). HW plan: DTCM scan -> flash a test image -> `dev.py xtrace` with X1 DLY 1 @AMP on 26A
+  (12-22 case) -> running cost should be ~weight; then per-type measure (EFX/MOD/RVB extras) to correct the weights.

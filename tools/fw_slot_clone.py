@@ -19,10 +19,22 @@ from fw_build import bl_decode, bl_encode
 IMG = open(_REPO + '/work/fw_1.0.5/master_t4_code.bin', 'rb').read()
 STREAM = open(_REPO + '/work/fw_1.0.5/unpacked/stream_t4.bin', 'rb').read()
 # extra slot windows [STATIC, weak]: ITCM 0x3e000/0x3f000 + DTCM 0x2002e000/0x2002f000 (firmware.md B6 b)
-XWIN = {6: (0x3e000, 0x2002e000), 7: (0x3f000, 0x2002f000)}
+XWIN = {6: (0x3e000, 0x2002e000), 7: (0x3f000, 0x2002f000), 8: (0x38000, 0x20028000)}
+# X3 (slot "8", issue #2 step 2): WAH's own windows (ITCM 0x38000, DTCM 0x20028000, OCRAM work 0x20204000 16 KiB), used only
+# while WAH is replaced. EFX/MOD only; work RAM clamped to 16 KiB -> allow-list of models whose footprint fits
+# (tools/fw_workfoot.py, 2026-12-27 [EMULATED]: highest offset read/written + record copies, no other OCRAM/SDRAM access).
+X3_TYPES = ('EFX', 'MOD')
+X3_WORK_LEN = 0x4000
+X3_OK = {'EFX': [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26, 27, 28, 29, 31, 33, 34],
+         'MOD': [1, 2, 3, 5, 6, 7, 8, 9, 11, 13, 14, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35]}
 # SDRAM gap 0x8057e000-0x8066dfff: no pointer references found [STATIC, weak] -> extra work RAM + staging
-XWORK = {6: 0x80580000, 7: 0x805e0000}            # 0x60000 each (largest = DLY)
-XAUX = {6: 0x80640000, 7: 0x80650000}             # 64 KiB each: relocated pages (staging), small private tables
+XWORK = {6: 0x80580000, 7: 0x805e0000, 8: 0x20204000}   # 0x60000 each (largest = DLY); X3: WAH's OCRAM work (16 KiB)
+XAUX = {6: 0x80640000, 7: 0x80650000, 8: 0x80668000}    # staging (relocated code/coef pages, cold: model change only)
+# Extra-cost fix (2026-12-27): the clone's HOT state lives in free DTCM (no literal loads point there [STATIC fw_litref],
+# MPU normal memory; SDRAM/OCRAM are device = uncached [EMULATED fw_mpu_dump]). On the unit an extra DLY 1 cost ~29k cycles
+# per block (core7d xtrace), ~16k of it uncached accesses to this state + blob .bss (tools/fw_xcost.py).
+XHOT = {6: 0x20031000, 7: 0x20032000, 8: 0x20033000}     # fakeptr, fakelive, out, ctl/par per type (0xc00 each)
+XEXTRA = {6: 0x20034000, 7: 0x20035000, 8: 0x20036000}   # type 'extra' private regions (DLY's OCRAM part, 0x1000); X3: none
 
 # type: slot fn, code range [lo, hi), model table, stride, count, ITCM win, DTCM win, work (base, len),
 #       private RAM ranges (lo, len) copied + rebased (ctl struct, param/state struct), extra private dst regions
@@ -71,7 +83,7 @@ class Clone:
         self.code_at, self.tab_at = code_at, tab_at
         xi, xd = XWIN[x]
         self.win = [(t['itcm'], 0x1000, xi), (t['dtcm'], 0x1000, xd), (t['work'][0], t['work'][1], XWORK[x])]
-        aux = XAUX[x] + 0x4000
+        aux = XEXTRA[x]
         for lo, ln in t['extra']: self.win.append((lo, ln, aux)); aux += ln
         self.priv = [(t['priv'][0][0], t['priv'][0][1], ctl_at), (t['priv'][1][0], t['priv'][1][1], par_at)]
         self.staging = XAUX[x]                     # code page +0, coef page +0x1000 (per selected model)
@@ -136,6 +148,9 @@ class Clone:
             if not ln: continue
             nd = self.rebase(dst, self.win)
             assert nd != dst, 'unmapped dst %#x' % dst
+            if self.x == 8 and XWORK[8] <= nd < XWORK[8] + self.t['work'][1]:     # X3: never write past WAH's 16 KiB
+                ln = min(ln, XWORK[8] + X3_WORK_LEN - nd)
+                if ln <= 0: continue
             if dst in (self.t['itcm'], self.t['dtcm']): src_new = self.staging + (0 if dst == self.t['itcm'] else 0x1000)
             else: src_new = src
             out.append((nd, src_new, ln, src))
@@ -171,7 +186,7 @@ def table_bytes(cl):
 # ------------------------------------------------------------------ emulator A/B test
 REF = {}
 REF0 = {}
-def test(typ='DLY', models=None, nblk=6000, isolate=False):
+def test(typ='DLY', models=None, nblk=6000, isolate=False, slot=6):
     from fw_audio import AudioEmu, SLOTS, LIVE
     from fw_render import pluck
     import math
@@ -189,7 +204,7 @@ def test(typ='DLY', models=None, nblk=6000, isolate=False):
     for m in (models or range(t['n'])):
         import fw_render
         a = AudioEmu(); fw_render.setup(a, 20)                 # preset 6A: DLY/RVB params like the spillover renders
-        cl = Clone(typ, 6, CODE, CTL, PAR, TAB)
+        cl = Clone(typ, slot, CODE, CTL, PAR, TAB)
         a.w8(CODE, cl.code()); a.w8(TAB, table_bytes(cl))
         a.preload(typ, m)
         for d, s, ln, s0 in cl.record(m):                     # what the loader does for a settled model
@@ -227,27 +242,29 @@ def test(typ='DLY', models=None, nblk=6000, isolate=False):
 if __name__ == '__main__':
     if sys.argv[1:2] == ['test']:
         typ = sys.argv[2] if len(sys.argv) > 2 else 'DLY'
-        ms = [int(v) for v in sys.argv[3].split(',')] if len(sys.argv) > 3 else None
-        r = test(typ, ms)
+        ms = [int(v) for v in sys.argv[3].split(',')] if len(sys.argv) > 3 and sys.argv[3] != '-' else None
+        x = int(sys.argv[4]) if len(sys.argv) > 4 else 6                 # 8 = X3 (WAH windows): allow-listed models only
+        if x == 8 and ms is None: ms = X3_OK[typ]
+        r = test(typ, ms, slot=x)
         print('isolation (original slot ITCM/DTCM/work/ctl garbled, clone vs stored original output):')
-        r += test(typ, [m for m, _, rms, _ in r if rms > 0][:2], isolate=True)
+        r += test(typ, [m for m, _, rms, _ in r if rms > 0][:2], isolate=True, slot=x)
         print('ALL BIT-EXACT (%d/%d models with wet signal)' % (sum(rms > 0 for _, _, rms, _ in r), len(r)) if all(e == 0 for _, e, _, _ in r) else 'DIFFERENCES')
 
 
 # ------------------------------------------------------------------ build-time assets for the blob (M6)
-ASSETS_LO, ASSETS_HI = 0x36000, 0x38000
+ASSETS_LO, ASSETS_HI = 0x35800, 0x38000      # 2026-12-27: -2 KiB for the X3 clones (blob ends at ASSETS_LO)
 XTYPES = ['DLY', 'RVB', 'EFX', 'MOD']   # payload type = index + 1 (F6 2026-12-20: EFX/MOD clones bit-exact, all models 1..35)
 PARAM = {'DLY': (61, 9), 'RVB': (70, 5), 'EFX': (20, 7), 'MOD': (54, 7)}  # (count byte offset, count+params bytes) [STATIC]
 # F6: model tables + initial ctl/par images do not fit ITCM with 4 types -> data pack in the flash gap (stream DATA_STREAM),
 # copied once to SDRAM DATA_HOME by xslot_data_init() (preset-load hook, main context; never read from XIP in the IRQ)
-DATA_STREAM, DATA_HOME, DATA_MAX = 0x530000, 0x80660000, 0xe000
+DATA_STREAM, DATA_HOME, DATA_MAX = 0x530000, 0x80660000, 0x8000   # SDRAM home must end below XAUX[8]
 
 
 def xaddr(x):
-    a = XAUX[x]
-    return dict(staging=a, fakeptr=a + 0x3000, fakelive=a + 0x3040, out=a + 0x3100,
-                ctl={t: a + 0x3200 + i * 0x200 for i, t in enumerate(XTYPES)},          # ctl up to 0x140 B (EFX)
-                par={t: a + 0x3380 + i * 0x200 for i, t in enumerate(XTYPES)})
+    a, h = XAUX[x], XHOT[x]
+    return dict(staging=a, fakeptr=h, fakelive=h + 0x40, out=h + 0x100,
+                ctl={t: h + 0x200 + i * 0x200 for i, t in enumerate(XTYPES)},           # ctl up to 0x140 B (EFX)
+                par={t: h + 0x380 + i * 0x200 for i, t in enumerate(XTYPES)})         # par up to 0x2c B
 
 
 def emit_assets(out_bin, out_h):
@@ -264,10 +281,11 @@ def emit_assets(out_bin, out_h):
         nonlocal dblob
         dblob += bytes((-len(dblob)) % 4); a = DATA_HOME + len(dblob); dblob += data; return a
     rows = []
-    for x in (6, 7):
+    for x in (6, 7, 8):
         ad = xaddr(x)
         for ti, typ in enumerate(XTYPES):
             t = TYPES[typ]
+            if x == 8 and typ not in X3_TYPES: rows.append((x, typ, 0, 0, 0, 0, 0, 0, {})); continue
             code_at = (pos + 3) & ~3
             cl = Clone(typ, x, code_at, ad['ctl'][typ], ad['par'][typ], 0)
             tab_at = None
@@ -293,19 +311,22 @@ def emit_assets(out_bin, out_h):
     hdr += ['#define XS_DATA_FLASH 0x%x' % (0x60040000 + DATA_STREAM), '#define XS_DATA_HOME 0x%x' % DATA_HOME,
             '#define XS_DATA_LEN 0x%x' % len(dblob), '#define XS_DATA_MAGIC 0x54445358u']
     hdr.append('struct xs_type { u32 entry, tab, ctl0, ctl_len, par0, par_len, ctl, par; };')
-    hdr.append('/* [slot 6|7][type] */')
+    hdr.append('/* [slot 6|7|8 (X3)][type]; entry 0 = type not available in that slot */')
     hdr.append('#define XS_TYPES_INIT { \\')
-    for x in (6, 7):
+    for x in (6, 7, 8):
         ad = xaddr(x)
         hdr.append('  { ' + ', '.join('{ 0x%x, 0x%x, 0x%x, %d, 0x%x, %d, 0x%x, 0x%x }' % (r[2], r[3], r[4], r[5], r[6], r[7], ad['ctl'][r[1]], ad['par'][r[1]])
                                     for r in rows if r[0] == x) + ' }, \\')
     hdr.append('}')
-    for x in (6, 7):
+    m64 = lambda l: sum(1 << m for m in l)
+    hdr += ['#define XS3_OK_EFX 0x%xull' % m64(X3_OK['EFX']), '#define XS3_OK_MOD 0x%xull' % m64(X3_OK['MOD']),
+            '#define XS3_WORK_LEN 0x%x' % X3_WORK_LEN]
+    for x in (6, 7, 8):
         ad = xaddr(x); n = x - 6
         hdr += ['#define XS%d_STAGING 0x%x' % (n, ad['staging']), '#define XS%d_FAKEPTR 0x%x' % (n, ad['fakeptr']),
                 '#define XS%d_FAKELIVE 0x%x' % (n, ad['fakelive']), '#define XS%d_OUT 0x%x' % (n, ad['out']),
                 '#define XS%d_ITCM 0x%x' % (n, XWIN[x][0]), '#define XS%d_DTCM 0x%x' % (n, XWIN[x][1]),
-                '#define XS%d_WORK 0x%x' % (n, XWORK[x]), '#define XS%d_AUX 0x%x' % (n, XAUX[x] + 0x4000)]
+                '#define XS%d_WORK 0x%x' % (n, XWORK[x]), '#define XS%d_AUX 0x%x' % (n, XEXTRA[x])]
     for typ in XTYPES:
         t = TYPES[typ]
         hdr += ['/* %s */' % typ]

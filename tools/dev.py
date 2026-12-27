@@ -34,7 +34,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 T = os.path.join(ROOT, 'tools')
 PY = os.path.join(ROOT, '.venv/bin/python')
 BK = os.path.join(ROOT, 'backups/presets')
-REF = os.path.join(BK, '20261222_post_scissors-0.1.0-beta.1.mg30patch')   # 12-22: owner edits since 12-18 (e.g. 32C); IRs unchanged
+REF = os.path.join(BK, '20261227_pre_xcost1.mg30patch')   # 12-27: state before xcost1 (owner edits + IRs since 12-22)
 VM = os.path.join(ROOT, 'vm/windows-11')
 MON = os.path.join(VM, 'windows-11-monitor.socket')
 SCR = os.path.join(ROOT, 'work/dev')
@@ -118,7 +118,7 @@ def regress(build):
     if 'ext' in feats: run(PY, os.path.join(T, 'fw_ext_tests.py'), build); run(PY, os.path.join(T, 'fw_ext_swap_tests.py'), build)
     if 'stomp' in feats: run(PY, os.path.join(T, 'fw_stomp_tests.py'), build)
     if 'xslot' in feats:
-        run(PY, os.path.join(T, 'fw_xslot_tests.py'), build); run(PY, os.path.join(T, 'fw_xslot_click.py'), build); run(PY, os.path.join(T, 'fw_spill_tests.py'), build)
+        run(PY, os.path.join(T, 'fw_xslot_tests.py'), build); run(PY, os.path.join(T, 'fw_xwah_tests.py'), build); run(PY, os.path.join(T, 'fw_xslot_click.py'), build); run(PY, os.path.join(T, 'fw_spill_tests.py'), build)
     if 'ui' in feats or 'edit' in feats: run(PY, os.path.join(T, 'fw_ui_tests.py'), build); run(PY, os.path.join(T, 'fw_feat_tests.py'), build)
     if 'cpum' in feats: run(PY, os.path.join(T, 'fw_cpum_tests.py'), build)
     if 'ext' in feats and 'itcm_boot' in open(os.path.join(ROOT, 'work/fw_patched', build, 'blob.map')).read():

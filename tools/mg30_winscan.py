@@ -2,7 +2,9 @@
 """Read-only scan of the M6 clone windows on the unit (op 0x5A sub 5 PEEK; patched firmware). Each window is sampled
 (64 B every STEP bytes) in two passes; per window: samples non-zero, samples changed between passes. A window the stock
 firmware uses shows non-zero and/or changing data with all flags off.
-Usage: mg30_winscan.py [--live] [out.json]"""
+--dtcm: scan the DTCM gaps instead (extra-cost fix 2026-12-27: candidate home for the extras' hot state + blob .bss;
+no literal loads point there [STATIC fw_litref]): 0x200270c0+0x2e0, 0x20027ac8+0x538, 0x20030c00..0x2003ffff, every 64 B.
+Usage: mg30_winscan.py [--live] [--dtcm] [out.json]"""
 import sys, os, json
 sys.path.insert(0, os.path.dirname(__file__))
 import mg30ed as E
@@ -15,6 +17,11 @@ WIN = [  # name, start, length, sample step
     ('SDRAM STAGING/AUX 0x80640000', 0x80640000, 0x20000, 0x400),
     ('ref: stock DLY work 0x80200000', 0x80200000, 0x60000, 0x4000), ('ref: stock slot DTCM 0x20028000', 0x20028000, 0x1000, 0x100),
 ]
+
+if '--dtcm' in sys.argv:
+    WIN = [('DTCM gap 0x200270c0', 0x200270c0, 0x2c0, 0x40), ('DTCM gap 0x20027ac8', 0x20027b00, 0x500, 0x40),
+           ('DTCM gap 0x20030c00', 0x20030c00, 0xf400, 0x40),
+           ('ref: stock ZI 0x200273a0 (in use)', 0x200273a0, 0x700, 0x40), ('ref: stack 0x20026000', 0x20026000, 0x1000, 0x40)]
 
 def peek_msgs(addrs):
     return [E.m5a(0, 5, [x & 127, x >> 7 & 127, x >> 14 & 127, x >> 21 & 127, x >> 28, 64]) for x in addrs]

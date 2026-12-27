@@ -14,6 +14,8 @@
            (save on the unit afterwards) — routing lives in the 0x8e chunk, so it also travels with QuickTone exports.
   mg30ed.py xslot <preset> <scene> [X1=DLY:5@AMP|EFX:3@AMP|MOD:12@DLY] [X2=RVB:1@RVB] [X1=off] [p1=<hex>] [p2=<hex>] [budget=N] [--from F] [--tails T] [--force]
         -> extra slots X1/X2 (M6): TYPE:model@anchor (runs right after the anchor block, on its lane; model may be a name).
+           @WAH+replace = the extra takes WAH's place (WAH skipped, its CPU weight freed); +toe = on/off follows the WAH toe switch.
+           X1=EFX|MOD:m@WAH+replace with an allow-listed model runs in WAH's own memory (faster, frees X1's own memory).
            Params = that scene's own DLY/RVB/EFX/MOD params (from --from F, default the AllPatch backup) unless p1/p2=hex.
            Refuses when the provisional CPU weight sum exceeds the budget (firmware enforces the same, newest extra off).
   mg30ed.py xinfo | budget <instr>                    extra-slot state + load/budget (RAM) | set budget (M5 tuning)
@@ -30,6 +32,7 @@ import sys, os, struct, json, subprocess, time
 sys.path.insert(0, os.path.dirname(__file__))
 import mg30_sysex as SX
 
+XS_FLAGS = {'replace': 1, 'toe': 2}                 # X descriptor byte +3 (issue #2)
 IDS = {'WAH': 0, 'CMP': 1, 'EFX': 2, 'AMP': 3, 'EQ': 4, 'GATE': 5, 'MOD': 6, 'DLY': 7, 'RVB': 8, 'IR': 9, 'SR': 10, 'S/R': 10, 'PATCH': 11}
 NAMES = {v: k for k, v in IDS.items() if k != 'S/R'}
 LEVEL_DB = [0, -1, -2, -3, -4, -5, -6, -8, -10, -12, -15, -18, -24, -30, -40, None]
@@ -173,6 +176,14 @@ def tail_payload(n, s):
 
 XS_TYPES = {'DLY': (1, 61, 9), 'RVB': (2, 70, 5), 'EFX': (3, 20, 7), 'MOD': (4, 54, 7)}   # payload type code, scene param offset, param bytes (F6)
 PL_X = (0x08, 0x20)
+WAH_MEM_SLOTS = 1   # issue #2 step 2: X1 EFX/MOD @WAH+replace (allow-listed) runs in WAH's own memory (firmware WAH_MEM_SLOTS)
+
+
+def x3_ok():
+    """allow-listed X3 models per type (generated header: work RAM footprint fits WAH's 16 KiB) -> {'EFX': set, 'MOD': set}"""
+    import re
+    h = open(os.path.join(os.path.dirname(os.path.realpath(__file__)), 'fwpatch', 'xslot_assets.h')).read()
+    return {t: {m for m in range(64) if int(re.search(r'XS3_OK_%s (0x[0-9a-f]+)' % t, h).group(1), 16) >> m & 1} for t in ('EFX', 'MOD')}
 XS_CODE_T = {1: 'DLY', 2: 'RVB', 3: 'EFX', 4: 'MOD'}
 ALLPATCH = os.path.join(ENV.BACKUPS, '20261213_gen2_v105_MG30AllPatch.mg30patch')
 a_from = None
@@ -216,12 +227,15 @@ def xslot_payload(n, s, args, src=None, force=False, count_other=True):
     chunk = scene_chunk(n, s, src)
     load, w = chain_load(chunk, GT)
     out, rep = [], ['preset %d scene %d: chain weight %d (%s)' % (n, s, load, GT.NOTE.split(' (')[0])]
+    wah_free = False                                # WAH's weight comes off once (+replace or X3)
     for i, key in enumerate(('X1', 'X2')):        # the slot NOT named here stays as stored -> counts in the budget too
         if key in kv or not count_other: continue
         try: other = tail_payload(n, s)
         except Exception: other = None
         if other and other[PL_X[i]] in XS_CODE_T:
-            t_ = XS_CODE_T[other[PL_X[i]]]; wx = w(t_, other[PL_X[i] + 1]) + GT.XS_OVH; load += wx
+            t_ = XS_CODE_T[other[PL_X[i]]]; wx = w(t_, other[PL_X[i] + 1]) + GT.XS_OVH
+            if other[PL_X[i] + 3] & 1 and other[PL_X[i] + 2] == 0 and not wah_free: wx -= w('WAH', chunk[0] & 0x3f); wah_free = True   # stored +replace
+            load += wx
             rep.append('%s stays %s model %d (from %s), weight %d -> load %d' % (key, t_, other[PL_X[i] + 1], os.path.basename(a_tails or TAILS), wx, load))
     for i, key in enumerate(('X1', 'X2')):
         if key not in kv: continue
@@ -229,14 +243,23 @@ def xslot_payload(n, s, args, src=None, force=False, count_other=True):
             out.append((PL_X[i], bytes(24))); rep.append('%s off' % key); continue
         typ, rest = kv[key].split(':'); typ = typ.upper()
         mdl, anc = rest.split('@') if '@' in rest else (rest, 'PATCH')
+        anc, *opts = anc.split('+')                     # issue #2: @WAH+replace(+toe)
+        bad = [o for o in opts if o.lower() not in XS_FLAGS]
+        if bad: raise SystemExit('unknown option %s (options: %s)' % ('+'.join(bad), '+'.join(XS_FLAGS)))
+        flags = sum(XS_FLAGS[o.lower()] for o in set(opts))
         code, poff, plen = XS_TYPES[typ]
         m = model_num(typ, mdl); anc_id = IDS[anc.upper()]
+        if flags and anc_id != 0: raise SystemExit('+replace / +toe only with anchor WAH (@WAH)')
         if typ in ('EFX', 'MOD') and m == 0: raise SystemExit('%s model 0 = bypass: not usable as an extra' % typ)
         par = bytes.fromhex(kv['p%d' % (i + 1)]) if 'p%d' % (i + 1) in kv else chunk[poff:poff + plen]
         assert len(par) == plen, '%s params need %d bytes' % (typ, plen)
-        wx = w(typ, m) + GT.XS_OVH; load += wx
-        out.append((PL_X[i], bytes([code, m, anc_id, 0]) + par + bytes(20 - plen)))
-        rep.append('%s = %s model %d after %s, params %s, weight %d -> load %d / budget %d' % (key, typ, m, anc.upper(), par.hex(), wx, load, budget))
+        wx = w(typ, m) + GT.XS_OVH
+        if flags & 1 and not wah_free: wx -= w('WAH', chunk[0] & 0x3f); wah_free = True   # replaces WAH (firmware: rep_wah)
+        load += wx
+        out.append((PL_X[i], bytes([code, m, anc_id, flags]) + par + bytes(20 - plen)))
+        wm = i < WAH_MEM_SLOTS and flags & 1 and anc_id == 0 and typ in ('EFX', 'MOD') and m in x3_ok()[typ]
+        rep.append('%s = %s model %d %s %s%s%s, params %s, weight %d -> load %d / budget %d' % (key, typ, m, 'in place of' if flags & 1 else 'after',
+                   anc.upper(), ''.join(' +' + o for o, b in XS_FLAGS.items() if flags & b), ' (runs in WAH\'s memory)' if wm else '', par.hex(), wx, load, budget))
     if load > budget:
         rep.append('OVER BUDGET (%d > %d): the firmware would keep the newest extra bypassed%s' % (load, budget, '' if force else ' -> refused (--force to send anyway)'))
         if not force: return None, '\n'.join(rep)

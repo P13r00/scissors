@@ -13,9 +13,12 @@ EXPECT = sys.argv[2] if len(sys.argv) > 2 else 'fixed'
 sys.argv[1:] = [B]; sys.path.insert(0, os.path.dirname(__file__))
 P = _REPO + '/work/fw_patched/%s/' % B
 os.environ['MG30_T4_IMAGE'] = P + 'master_t4_code.bin'; os.environ['MG30_T4_STREAM'] = P + 'stream_t4.bin'
+import re as _re
 import fw_ext_tests as X
 from fw_emu import Emu, G18
-BLOB_RAM, BLOB_LEN = 0x81fb0000, 0x10000
+_ld = open(P + 'link.ld').read()                  # blob RAM region of this build (SDRAM 0x81fb0000 before 2026-12-27, DTCM after)
+_r = _re.search(r'RAM \(rw\)\s*:\s*ORIGIN = (0x[0-9a-f]+), LENGTH = (0x[0-9a-f]+)', _ld)
+BLOB_RAM, BLOB_LEN = int(_r.group(1), 16), int(_r.group(2), 16)
 fails = 0
 import re as _re, subprocess as _sp
 _cf = open(P + 'CFLAGS.txt').read() if os.path.exists(P + 'CFLAGS.txt') else ''

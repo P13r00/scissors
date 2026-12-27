@@ -3,9 +3,10 @@
 #include "fw.h"
 /* extension payload X descriptor (24 B at PL_X1 / PL_X2):
    +0 type (0 none, 1 DLY, 2 RVB) +1 block byte (model | 0x40 = off) +2 anchor block id (runs right after it, on its lane)
-   +3 flags (reserved) +4.. count byte + params as in the scene chunk (DLY 61..69 = 9 B, RVB 70..74 = 5 B) */
+   +3 flags: bit0 REPLACE (anchor WAH only: WAH skipped, its weight freed; EFX/MOD allow-listed -> runs in WAH's own windows), bit1 TOE (on/off = WAH on/off bit) +4.. count byte + params as in the scene chunk (DLY 61..69 = 9 B, RVB 70..74 = 5 B) */
 u32 xslot_prepare(void);  /* bit n = extra slot n active this block */
 int xslot_anchor(int n);
+int xslot_replaced(int id); /* #2: 1 = skip this stock block (an active extra replaces it) */
 void xslot_run(int n, float **L, float **R, int lane_b); /* runs slot n on (L, R) and replaces them with its output */
 u32 xslot_spill_warn(void); /* F4: bit k = spill tail type k won't fit now, bit k+2 = last one refused */
 void xslot_guard(u32 cycles);   /* S2: executor cycles of the last block (router) */

@@ -21,6 +21,7 @@
 #include "xslot.h"
 u32 xslot_prepare(void) __attribute__((weak));
 int xslot_anchor(int) __attribute__((weak));
+int xslot_replaced(int) __attribute__((weak));
 void xslot_run(int, float **, float **, int) __attribute__((weak));
 int spill_block(int, float *, float *, float *, float *, void (*)(float *, float *, float *, float *)) __attribute__((weak));
 
@@ -128,12 +129,13 @@ static void run(void) {
         float dL[N], dR[N];
         if (sub) for (int i = 0; i < N; i++) { dL[i] = iL[i]; dR[i] = iR[i]; }
         int sk = REC_ID(p) == 7 ? 0 : REC_ID(p) == 8 ? 1 : -1;      /* M8: DLY/RVB position may carry a spillover tail */
-        if (!(sk >= 0 && (rs.xa & 0x80) && spill_block && spill_block(sk, iL, iR, oL, oR, (blockfn)REC(p)[3])))
+        if (REC_ID(p) == 0 && xslot_replaced && xslot_replaced(0)) for (int i = 0; i < N; i++) { oL[i] = iL[i]; oR[i] = iR[i]; }   /* #2 */
+        else if (!(sk >= 0 && (rs.xa & 0x80) && spill_block && spill_block(sk, iL, iR, oL, oR, (blockfn)REC(p)[3])))
             ((blockfn)REC(p)[3])(iL, iR, oL, oR);
         FW_FADEMUL(oL, oR, G, oL, oR, N);
         if (sub) for (int i = 0; i < N; i++) { oL[i] -= G[i] * dL[i]; oR[i] -= G[i] * dR[i]; }   /* wet only */
         if (onb) { bL = oL; bR = oR; } else { aL = oL; aR = oR; }
-        for (int n = 0; n < 2; n++)                     /* M6 extra blocks anchored after this block, same lane */
+        for (int n = 0; n < 3; n++)                     /* M6 extra blocks anchored after this block, same lane (n 2 = X3) */
             if (rs.xa >> n & 1 && xslot_anchor(n) == REC_ID(p)) { if (onb) xslot_run(n, &bL, &bR, 1); else xslot_run(n, &aL, &aR, 0); }
         oL = onb ? bL : aL; oR = onb ? bR : aR;
         if (p == rs.mp && bL) {
@@ -159,6 +161,7 @@ static void run(void) {
 }
 
 void router_force_replan(void) { rs.replan = 1; }
+int router_is_active(void) { return rs.magic == 0x52545231u && rs.active && !rs.pending; }   /* X3: router executor owns the chain */
 
 u32 cpum_begin(void) __attribute__((weak));
 void cpum_end(void) __attribute__((weak));
