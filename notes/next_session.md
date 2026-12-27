@@ -106,6 +106,12 @@ to notes/history.md. Don't add history here.
    (confirms the DTCM gap is unused) ; (2) build the flash image = Scissors config (FEAT_DEFAULT 0x3db) + xslot, owner flashes;
    (3) `dev.py xtrace` with X1 DLY:1@AMP on 26A (12-22 case): running cost ~weight? then X1 EFX 3 @WAH+replace (WAH memory).
    Note: .bss in DTCM is active for ALL features (not behind a flag) -> one active change in that image (rule 4).
+2e. NEXT (owner 12-27): edit the extras on the pedal in the stock BLOCK PAGE (page 1; long-press a block button; tilt L/R,
+   turn = model, knobs = params): design + facts in fw_spec.md "On-board editing of the extras". Start offline: static pass on
+   page-1 keys 0x148c and draw 0x205d4, confirm encoder IRQ context, then implement behind a new USB flag (emulator tests).
+   Unit state 12-27: firmware xcost1 (CRC 2CFFD19E); xcost2 (+ home page scene fix) built, regress running/done -> flash
+   with the next image. Saved flags ui,edit,xslot,home,theme,exp,move9. 26A sc1 X1 = owner's phaser (RAM unless SAVEd on
+   the pedal; stored = BLUES DRV EFX 6 @GATE). Weights now overestimate (re-run dev.py cpu sweep on the new layout).
 3. B7 offline: analyse work/bootloader/bl_20261220.bin (Ghidra, NXP SDK first): chunk index vs sequential placement.
 4. Optional offline: slave IR stage (stuck.md result 12-20).
 5. Later: P8 final report.

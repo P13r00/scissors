@@ -986,3 +986,25 @@ Sources: work/fw_1.0.5/ghidra/dec_t4_slots.c (FUN_14ae0), dec_t4_blk.c (FUN_274b
   shed). Base chain also cheaper (router/xslot state in DTCM). Weights (instr/1.15 model) now OVERestimate: admission load
   72 151 vs measured ~52k -> next: re-measure weights on the new layout (dev.py cpu sweep) so admission matches reality.
   Flags back to ui,edit,home,theme,exp.
+
+## 2026-12-27 On-board editing of the extras in the stock BLOCK PAGE (owner request) — design start
+Owner: long-press a block button opens the block page; big knob tilt L/R = previous/next block, turn = model, small knobs =
+params. The extras X1/X2 are not reachable there -> make them appear in that sequence right after their anchor, edit them
+like a normal block (turn = extra model, knobs = extra params), with an "EFX2"/"MOD2"-style title.
+- [HW] 2026-12-27: that page = **page 1** (byte 0x20003680 = 1 while open). Selection = **G18[4] = block id** (0x20014ac8;
+  AMP open -> 3), not the chain position. G18 = *(u32*)(0x20003688 + 0x18) = 0x20014ac4.
+- Page table 0x2760c entry 1: keys 0x148c (mg_ui_page1_switch: DOWN/UP + tilt step the selection), encoders 0x8d68, draw
+  0x205d4. Encoder handler [STATIC]: descriptor table *(0x9400) + sel*0x28 {u8 live byte index, u32 +4 count, +8, +0xc};
+  model via FUN_91ec(0, live + id, ...) (9 = IR FUN_90ee, 3 = AMP FUN_9172) then mg_model_defaults_copy(id, model, .., 0)
+  + mg_amp_model_fixup; params via FUN_9252(G18[4], G18[3]) then mg_model_defaults_copy(.., 1); all through the live
+  pointer *(0x20003688) (G0).
+- Constraint: encoder handlers run inside the audio IRQ (FUN_8408 via FUN_8288/1b370) -> a temporary swap of the live
+  pointer to a shadow buffer (extra's type byte = extra model, params = extra params) around the stock handler is safe
+  there (no audio block runs concurrently) [HYPOTHESIS: confirm the IRQ nesting]. Draw (FUN_10d4c -> 0x205d4) runs in the
+  main loop and can be preempted by audio -> NO pointer swap in draw: draw the extra page ourselves (XIP, like ui_edit) or
+  find a draw path that takes the buffer as an argument.
+- Also needed: keys hook on page 1 (tilt L/R at the extra's chain position -> virtual selection 12/13 instead of the next
+  stock block), model change for an extra must only write the payload (never the real block's live byte / ctl), keep
+  payload in RAM tail + pedal SAVE path (ext hk_save), budget check on model change (xslot_eval), own USB flag (new
+  FEAT bit) per build convention. Tests: emulator page-1 key/encoder/draw with an extra (fw_ui_tests style).
+- Open questions for the owner: title text for extras on that page; what tilt does at an extra whose anchor is moved.
