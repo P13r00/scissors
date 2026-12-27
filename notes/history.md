@@ -383,3 +383,4 @@ Owner notes: details are in the export file names. k done, but no export possibl
 - 2026-12-27 [HW] extra-cost fix confirmed: X1 DLY1@AMP running 51.8k cycles/block (was 92.4k), no shed; xslot off again
 - 2026-12-27 [HW] X1 edited on the pedal (EXTRA rows) to a phaser, audible with xslot on; flags saved as default: ui,edit,xslot,home,theme,exp,move9 (backup pre_featsave_164156); owner: big knob on page 9 not working -> move9 was off in the old saved set
 - 2026-12-27 page 1 (block page) confirmed [HW] for on-board extra editing; design in fw_spec.md; queue 2e
+- 2026-12-27 xcost2 full regress ALL OK, REGRESS_OK (CRC C130B9B9), ready to flash
