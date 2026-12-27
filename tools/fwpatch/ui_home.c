@@ -39,7 +39,10 @@ static void collect(void) {
     n = 0;
     for (int k = 8; k <= 10; k++) { volatile u16 *e = ELEM + 6 * k; if (e[2] == 4 && e[3] != 0xffff) hm.bpm[n++] = (char)(e[3] - 554); }
     hm.bpm[n] = 0;
-    hm.scene = (u8)(ELEM[6 * 11 + 3] - 384); if (hm.scene > 2) hm.scene = 0;
+    /* 2026-12-27 [HW xcost1]: the scene came from element slot 11 (image 384 + scene), but HIDE overwrites that slot with 0xffff
+       every frame and the stock UI does not rewrite it on a scene change -> hm.scene fell back to 0, the display never showed
+       the new scene. Read the firmware's scene state instead (G18[0x36], 0..2: same source as ui.c FW_SCENE / ext.c). */
+    hm.scene = G18[0x36] & 3; if (hm.scene > 2) hm.scene = 0;
     hm.preset = G18[1] & 0x7f;
 }
 

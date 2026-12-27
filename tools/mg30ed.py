@@ -303,8 +303,8 @@ def commit_check(ns, unit=None):
     rd = lambda a, n: b''.join(u.peek(a + i, min(64, n - i)) for i in range(0, n, 64))
     def done():
         if unit is None:
-            try: os.close(u.fd)
-            except Exception: pass
+            try: (u.port.close() if hasattr(u, 'port') else os.close(u.fd))   # 12-27: Unit holds a port object since the
+            except Exception: pass                                            # raw/rtmidi port layer (os.close(u.fd) failed silently -> COMMIT EBUSY)
     for n in sorted(set(ns)):
         if n != cur: continue
         ed = u.edit_read(n); diffs = []; ign = []

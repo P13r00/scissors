@@ -378,3 +378,7 @@ Owner notes: details are in the export file names. k done, but no export possibl
 - 2026-12-27 [HW] DTCM gap 0x20030c00-0x2003ffff unchanged over owner use (0/62464 B), noise content -> free; 0x200270c0 gap in use
 - 2026-12-27 GitHub #1: editor follows unit scene (CC 80) / preset (PC) [HW: unit sends both on footswitch/preset change]; mg30tui_tests 53 OK; external CTRL switch untested
 - 2026-12-27 v0.2.2 released (editor follows unit scene/preset, #1; firmware unchanged); reply posted on #1; first CI run failed: release/scissors-v0.2.2 folder missing -> added, re-tagged
+- 2026-12-27 xcost1 FLASHED [HW] CRC 2CFFD19E; postflash: presets identical, only 6B user IR lost (flash reset; owner: IRs don't matter, not restored; in 20261227_pre_xcost1)
+- 2026-12-27 [HW] home page shows scene 1 after scene change (Scissors bug: scene read from hidden elem slot 11); fix G18[0x36] -> xcost2
+- 2026-12-27 [HW] extra-cost fix confirmed: X1 DLY1@AMP running 51.8k cycles/block (was 92.4k), no shed; xslot off again
+- 2026-12-27 [HW] X1 edited on the pedal (EXTRA rows) to a phaser, audible with xslot on; flags saved as default: ui,edit,xslot,home,theme,exp,move9 (backup pre_featsave_164156); owner: big knob on page 9 not working -> move9 was off in the old saved set

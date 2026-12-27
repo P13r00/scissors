@@ -120,6 +120,7 @@ def regress(build):
     if 'xslot' in feats:
         run(PY, os.path.join(T, 'fw_xslot_tests.py'), build); run(PY, os.path.join(T, 'fw_xwah_tests.py'), build); run(PY, os.path.join(T, 'fw_xslot_click.py'), build); run(PY, os.path.join(T, 'fw_spill_tests.py'), build)
     if 'ui' in feats or 'edit' in feats: run(PY, os.path.join(T, 'fw_ui_tests.py'), build); run(PY, os.path.join(T, 'fw_feat_tests.py'), build)
+    if 'ui' in feats: run(PY, os.path.join(T, 'fw_homescene_tests.py'), build)   # 12-27: home page follows the scene (G18[0x36])
     if 'cpum' in feats: run(PY, os.path.join(T, 'fw_cpum_tests.py'), build)
     if 'ext' in feats and 'itcm_boot' in open(os.path.join(ROOT, 'work/fw_patched', build, 'blob.map')).read():
         run(PY, os.path.join(T, 'fw_warmboot_tests.py'), build, 'fixed')   # blob RAM re-zeroed every boot

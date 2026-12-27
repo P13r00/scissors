@@ -971,3 +971,18 @@ Sources: work/fw_1.0.5/ghidra/dec_t4_slots.c (FUN_14ae0), dec_t4_blk.c (FUN_274b
 - Not changed: clone WORK RAM stays SDRAM (DLY: same as stock; RVB/EFX/MOD stock work is OCRAM = also device -> similar
   class, cost unknown until HW). HW plan: DTCM scan -> flash a test image -> `dev.py xtrace` with X1 DLY 1 @AMP on 26A
   (12-22 case) -> running cost should be ~weight; then per-type measure (EFX/MOD/RVB extras) to correct the weights.
+
+## 2026-12-27 Home page scene bug (themed home, FEAT_HOME) — in released Scissors too `[HW]` cause, fix `[EMULATED]`
+- Owner [HW] on xcost1: footswitch scene change works (CC 80 sent, sound changes), the pedal display keeps showing scene 1.
+  mg30_hmpeek.py (read-only): after the change one home paint happened but hm.scene stayed 0, hash unchanged; stock element
+  slot 11 = 0xffff. Cause: ui_home.c collect() read the scene from slot 11 (image 384 + scene), which HIDE overwrites with
+  0xffff every frame; the stock UI does not rewrite it on a scene change on the unit (the emulator's stock render does ->
+  fw_homescene_tests cannot reproduce; it now drives G18[0x36] only). Same code in Scissors beta1 = released firmware bug.
+- Fix: hm.scene = G18[0x36] (0..2) [HW verified: G18[0x36] = 1 on scene 2]. Build xcost2 = xcost1 + fix (CRC see DIFF.txt).
+  fw_homescene_tests.py added to dev.py regress (ui builds).
+- **[HW] 2026-12-27 extra-cost fix CONFIRMED** (xcost1, 26A scene 1, X1 DLY 1 @AMP, xslot flag RAM only): extra active, no shed,
+  guard events 0. dev.py xtrace (executor cycles/block): staging mean 47 683 / max 48 792, load mean 56 196 / max 64 793,
+  RUNNING mean 51 762 / max 53 210, 0 blocks over 85 001 (12-22 core7d same case: running mean 92 355 / max 94 857, 69/75 over,
+  shed). Base chain also cheaper (router/xslot state in DTCM). Weights (instr/1.15 model) now OVERestimate: admission load
+  72 151 vs measured ~52k -> next: re-measure weights on the new layout (dev.py cpu sweep) so admission matches reality.
+  Flags back to ui,edit,home,theme,exp.
