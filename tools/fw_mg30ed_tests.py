@@ -21,6 +21,7 @@ p = pl(n, 1)
 check(struct.unpack_from('<HHH', p, 0) == (1 << 7, 1 << 6, 0) and p[7] == 1, 'stomp scene 1: L=DLY M=MOD, DOWN momentary (%s)' % p[:8].hex())
 check(struct.unpack_from('<HHB', p, 0x38) == (1 << 8, (1 << 2) | (1 << 3), 80), 'long lists DOWN=RVB UP=EFX+AMP, 800 ms (%s)' % p[0x38:0x3d].hex())
 check(X.py_state(e, n, 1) == 1, 'scene 1 tail VALID after COMMIT')
+check(ED.stomp_payload(['L=EFX', 'down=tap+hold', 'up=mom'])[7] == 2 | 1 << 2, 'down=tap+hold encodes mode 2 (byte 7 bits 0-1), up=mom 1')
 check(pl(n, 0)[:8] == bytes(8), 'scene 0 untouched')
 run(ED.write_tail(n, 0, 4 + 0x40, ED.exp_entries('DLY.3:0-99,router.blend:100-0')) +
     ED.write_tail(n, 0, 4 + 0x4c, ED.exp_entries('live.0x40:10-20')) + [ED.m5a(1, 3, [n])])

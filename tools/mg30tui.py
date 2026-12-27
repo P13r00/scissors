@@ -382,7 +382,7 @@ class UI:
                 'route_on': 'Space: turn parallel routing off' if rb[1] & 0x10 else 'routing is off: set a block to lane B to turn it on',
                 'levelA': '+/-: lane A level  ·  Enter: type dB', 'levelB': '+/-: lane B level  ·  Enter: type dB',
                 'ctrl': 'Space: CTRL mode stock -> toggle (block list) -> scene (1>2>3)',
-                'down': 'Space: DOWN switch toggle <-> momentary', 'up': 'Space: UP switch toggle <-> momentary',
+                'down': 'Space: DOWN switch toggle -> momentary -> tap+hold', 'up': 'Space: UP switch toggle -> momentary -> tap+hold',
                 'longt': '+/-: long-press time 50 ms steps  ·  Enter: type ms',
                 'e1': 'Enter: edit EXP1 targets (e.g. DLY.3:0-99,router.blend:0-100 or off)',
                 'e2': 'Enter: edit EXP2 targets (e.g. RVB.2:20-80 or off)',
@@ -466,8 +466,8 @@ class UI:
         lv = lambda i: 'mute' if i == 15 else '%d dB' % E.LEVEL_DB[i]
         e1, e2 = d.exp(n, s)
         val = {'route_on': 'parallel' if on else 'off (stock)', 'levelA': 'lane A ' + lv(rb[3] & 15), 'levelB': 'lane B ' + lv(rb[3] >> 4),
-               'ctrl': 'CTRL ' + CTRL_CYCLE[st['ctrl']] if st['ctrl'] < 3 else 'CTRL ?', 'down': 'DOWN ' + ('toggle', 'momentary')[st['down'] & 1],
-               'up': 'UP ' + ('toggle', 'momentary')[st['up'] & 1], 'longt': 'long press %d ms' % (st['longt'] or 600),
+               'ctrl': 'CTRL ' + CTRL_CYCLE[st['ctrl']] if st['ctrl'] < 3 else 'CTRL ?', 'down': 'DOWN ' + ('toggle', 'momentary', 'tap+hold', 'toggle')[st['down'] & 3],
+               'up': 'UP ' + ('toggle', 'momentary', 'tap+hold', 'toggle')[st['up'] & 3], 'longt': 'long press %d ms' % (st['longt'] or 600),
                'e1': 'EXP1 ' + e1, 'e2': 'EXP2 ' + e2, 'srmix': 'return mix ' + ('ON' if d.payload(n, s)[0x58] else 'off'),
                'xadd': '+ add extra slot', 'f_apply': 'apply now', 'f_save': 'save as default',
                'bp_logo': 'Scissors logo', 'bp_file': 'own picture…', 'bp_off': 'NUX logo',
@@ -523,7 +523,7 @@ class UI:
     def stomp_args(self, st, **over):
         a = {'L': blist(st['L']), 'M': blist(st['M']), 'C': blist(st['C']),
              'ctrl': CTRL_CYCLE[st['ctrl']] if st['ctrl'] < 3 else 'stock',
-             'down': ('toggle', 'mom')[st['down'] & 1], 'up': ('toggle', 'mom')[st['up'] & 1],
+             'down': ('toggle', 'mom', 'tap+hold', 'toggle')[st['down'] & 3], 'up': ('toggle', 'mom', 'tap+hold', 'toggle')[st['up'] & 3],
              'longD': blist(st['longD']), 'longU': blist(st['longU']), 'longt': str(st['longt'])}
         a.update(over)
         return ['%s=%s' % kv for kv in a.items()]
@@ -582,7 +582,7 @@ class UI:
             i = (st['ctrl'] + (-1 if op == 'dec' else 1)) % 3
             self.apply_stomp(self.stomp_args(st, ctrl=CTRL_CYCLE[i])); self.msg('scene %d CTRL mode: %s' % (s + 1, CTRL_CYCLE[i]))
         elif c in ('down', 'up') and op in ('act', 'inc', 'dec'):
-            m = 'toggle' if st[c] & 1 else 'mom'
+            CYC = ('toggle', 'mom', 'tap+hold'); m = CYC[((st[c] & 3) % 3 + (-1 if op == 'dec' else 1)) % 3]
             self.apply_stomp(self.stomp_args(st, **{c: m})); self.msg('scene %d %s switch: %s' % (s + 1, c.upper(), m))
         elif c == 'longt':
             cur = st['longt'] or 600

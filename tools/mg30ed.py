@@ -5,7 +5,7 @@
 
   mg30ed.py info
   mg30ed.py read  <preset> [scene]                     extension tail state + payload
-  mg30ed.py stomp <preset> L=DLY,RVB M=MOD C=AMP,IR [ctrl=stock|toggle|scene] [scene=0..2] [down=toggle|mom] [up=toggle|mom]
+  mg30ed.py stomp <preset> L=DLY,RVB M=MOD C=AMP,IR [ctrl=stock|toggle|scene] [scene=0..2] [down=toggle|mom|tap+hold] [up=toggle|mom|tap+hold]
             [longD=DLY,RVB] [longU=MOD] [longt=600]   (F2/F5; then COMMIT)
   mg30ed.py exp <preset> <scene> [e1=DLY.3:0-99,router.blend:0-100] [e2=off]   F1 EXP maps (max 3 targets per pedal)
   mg30ed.py srmix <preset> <scene> on|off              F7 S/R return-mix mode
@@ -79,7 +79,7 @@ def describe_route(b):
                                                    lv(b135 & 15), lv(b135 >> 4))
 
 
-MODE = {'toggle': 0, 'mom': 1, 'momentary': 1}
+MODE = {'toggle': 0, 'mom': 1, 'momentary': 1, 'tap+hold': 2, 'taphold': 2}
 def stomp_payload(args):
     kv = dict(a.split('=', 1) for a in args if '=' in a)
     modes = MODE[kv.get('down', 'toggle')] | MODE[kv.get('up', 'toggle')] << 2          # F2: byte 7 bits 0-1 DOWN, 2-3 UP

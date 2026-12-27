@@ -1140,3 +1140,14 @@ like a normal block (turn = extra model, knobs = extra params), with an "EFX2"/"
   / XT entry, IR untouched, XT removed -> clean pixels on both redraws); fw_p9_tests label checks. Shots work/p9/ui/
   xt_blockpage.png, xt_home.png, p9_tags.png (now labels).
 
+
+## 2026-12-27 F2 mode 2 "tap+hold" (owner) — build **xed6** = xed5 + this `[EMULATED]`
+- Owner: DOWN tap = toggle EFX, DOWN hold = CMP momentary, independent. New per-switch mode value 2 in PL_SWMODE (byte 7,
+  bits 0-1 DOWN / 2-3 UP): tap (< threshold) = short list toggled at release (as toggle mode); held >= threshold (PL_LONGT,
+  default 600 ms) = LONG list via mom_on (forced ON, previous state saved), restored at release (mom_restore); a hold never
+  toggles the short list. Combo / scene change / stomp-mode exit: same rules as momentary. Dormant unless a scene sets 2.
+  Extras in a long list: mom_on only forces DLY/RVB extras (existing momentary rule).
+- stomp.c pair_stomp2; STOMP+ page: DOWN/UP rows cycle TOGGLE -> MOMENTARY -> TAP+HOLD; mg30ed stomp down=/up=tap+hold;
+  mg30tui cycle. Tests: fw_stomp_tests (tap toggles DLY only; hold: RVB off -> ON at 600 ms -> off at release, DLY untouched;
+  already-on RVB stays on; next tap independent), fw_mg30ed_tests encoding, fw_ui_tests STOMP+ cycle.
+- Partial flashing: not possible (update protocol = full image only; raw sector writes are outside the verified DFU path).

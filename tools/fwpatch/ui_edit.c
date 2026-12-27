@@ -317,8 +317,8 @@ static void stomp2_page(int buf) {
     for (int r = 0; r < 2; r++) {
         int y = 80 + r * 32, m = md >> (2 * r) & 3;
         prow(y, c == r, SWN[r], buf);
-        g_text(XVAL, y + 1, FONT_L, m == 1 ? "MOMENTARY" : "TOGGLE", m == 1 ? C_GOLD : C_TEXT, c == r ? C_ROW : C_BLACK, buf);
-        g_text(XVAL + 230, y + 6, FONT_S, m == 1 ? "blocks on while held" : "press toggles the list", C_MUTED, c == r ? C_ROW : C_BLACK, buf);
+        g_text(XVAL, y + 1, FONT_L, m == 1 ? "MOMENTARY" : m == 2 ? "TAP+HOLD" : "TOGGLE", m ? C_GOLD : C_TEXT, c == r ? C_ROW : C_BLACK, buf);
+        g_text(XVAL + 230, y + 6, FONT_S, m == 1 ? "blocks on while held" : m == 2 ? "tap toggles, hold = long list on" : "press toggles the list", C_MUTED, c == r ? C_ROW : C_BLACK, buf);
     }
     prow(144, c == 2, "LONG PRESS", buf);
     char *q = num(t, lt ? lt * 10 : 600); put(q, " ms");
@@ -479,7 +479,10 @@ static void change_buttons(int d) {
 }
 static void change_stomp2(int d) {
     int c = ed.cur; u8 *pl = list_edit();
-    if (c < 2) { pl[PL_STOMP + 7] ^= (u8)(1u << (2 * c)); return; }          /* toggle <-> momentary */
+    if (c < 2) {                                                               /* toggle -> momentary -> tap+hold */
+        int sh = 2 * c, m = pl[PL_STOMP + 7] >> sh & 3; m = wrap(m > 2 ? 0 : m, d, 0, 2);
+        pl[PL_STOMP + 7] = (u8)((pl[PL_STOMP + 7] & ~(3 << sh)) | m << sh); return;
+    }
     if (c == 2) { int v = pl[PL_LONGT] ? pl[PL_LONGT] : 60; v = wrap(v / 10 * 10, d * 10, 20, 250); pl[PL_LONGT] = (u8)(v == 60 ? 0 : v); return; }
     const u8 *l = live(); struct lanes L; struct row R; g_lanes(l, &L); g_row(l, ext_payload_current(), &L, &R);
     int s = (c - 3) / 14, k = (c - 3) % 14; if (k >= R.n) return;

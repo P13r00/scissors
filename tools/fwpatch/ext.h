@@ -17,7 +17,7 @@
 #define PL_STOMP 0x00
 #define PL_X1 0x08
 #define PL_X2 0x20
-#define PL_SWMODE 0x07      /* F2: bits 0-1 DOWN, 2-3 UP: 0 toggle, 1 momentary (hold = on, release = restore) */
+#define PL_SWMODE 0x07      /* F2: bits 0-1 DOWN, 2-3 UP: 0 toggle, 1 momentary (hold = on, release = restore), 2 tap+hold (tap = toggle, hold = long list momentary) */
 #define PL_LONG 0x38        /* F2: u16 DOWN long-press list, u16 UP long-press list (block-id masks as PL_STOMP) */
 #define PL_LONGT 0x3c       /* F2: long-press threshold, 10 ms units (0 = 600 ms) */
 #define PL_EXP 0x40         /* F1: EXP1 3 x {type, p, min, max}, EXP2 at +12 (0x40..0x57) */

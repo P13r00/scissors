@@ -54,6 +54,8 @@ int stomp_led(int sw) {                  /* 1 = first block of that list is on (
 /* ---- F2 (FEAT_STOMP2): own edge machine on the raw key state (pressed 0x2000354c+k, held ms 0x20014d38+4k [STATIC]) ----
    toggle mode: short press = list at release; held >= threshold = long list at the threshold (then no short action).
    momentary: press = listed blocks ON (previous on/off saved), release = previous state restored; long list ignored.
+   tap+hold (mode 2, owner 12-27): short press = short list toggled at release (as toggle mode); held >= threshold = LONG
+   list momentary (ON while held, previous state restored at release); the two are independent.
    Combo (both pressed / stock 0x10): no list actions, momentary restored. Scene/preset change while held: no restore. */
 #define HELD_MS(k) (*(volatile u32 *)(0x20014d38u + 4u * (k)))
 #define G18K (*(u8 **)(0x20003688u + 0x18))
@@ -99,7 +101,10 @@ static u32 pair_stomp2(u32 r) {
             if (mode == 1) mom_on(sw, mask(pl, sw));
         } else if (dn[sw]) {                                     /* held */
             u16 lm = lmask(pl, sw);
-            if (mode != 1 && lm && !f2.longdone[sw] && !f2.combo[sw] && HELD_MS(K[sw]) >= t) { toggle(lm); f2.longdone[sw] = 1; }
+            if (mode != 1 && lm && !f2.longdone[sw] && !f2.combo[sw] && HELD_MS(K[sw]) >= t) {
+                if (mode == 2) mom_on(sw, lm); else toggle(lm);       /* 12-27 mode 2: hold = long list momentary */
+                f2.longdone[sw] = 1;
+            }
         } else if (f2.prev[sw]) {                                /* release */
             if (f2.mom[sw]) mom_restore(sw);
             else if (mode != 1 && !f2.longdone[sw] && !f2.combo[sw]) toggle(mask(pl, sw));

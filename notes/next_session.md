@@ -106,6 +106,9 @@ to notes/history.md. Don't add history here.
    (confirms the DTCM gap is unused) ; (2) build the flash image = Scissors config (FEAT_DEFAULT 0x3db) + xslot, owner flashes;
    (3) `dev.py xtrace` with X1 DLY:1@AMP on 26A (12-22 case): running cost ~weight? then X1 EFX 3 @WAH+replace (WAH memory).
    Note: .bss in DTCM is active for ALL features (not behind a flag) -> one active change in that image (rule 4).
+2k. **xed5 [HW] OK** 12-27 (owner 'works'; flags +xed +stomp2 RAM). **xed6** = xed5 + F2 mode 2 tap+hold (fw_spec.md "F2 mode 2").
+   Regress: see history. NEXT owner: flash xed6; 26A sc1: STOMP+ page DOWN -> TAP+HOLD (or mg30ed stomp 100 L=EFX
+   M=MOD,X1 C=S/R scene=0 down=tap+hold up=mom longD=CMP after a backup), test tap = EFX, hold = CMP while held.
 2j. **xed5** 12-27 `[EMULATED]`, **[HW] OK 12-27** (owner 'works'; flags +xed +stomp2 RAM), = xed4 (key race fix) + XT1/XT2 labels on page 9 (replaces the type name, owner option B),
    home row and block-page strip (block page: 2nd extra keeps its type label, slot limit; fw_spec.md "XT icons everywhere").
    Full regress ALL OK (REGRESS_OK), CRC 5030B0CF. NEXT owner: flash xed5; 26A sc1 X1 MOD 7 @MOD (RAM) + flags +xed: block page strip XT1 icon

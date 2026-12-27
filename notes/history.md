@@ -395,3 +395,5 @@ Owner notes: details are in the export file names. k done, but no export possibl
 - 2026-12-27 xed5 [EMULATED]: XT1/XT2 labels on page 9 (owner option B), home row, block-page strip (64-slot limit: label for the first extra only); xed/p9/ui tests ALL OK
 - 2026-12-27 xed5 full regress ALL OK (REGRESS_OK), CRC 5030B0CF, ready to flash
 - 2026-12-27 [HW] xed5 flashed (5030B0CF): owner 'works' (home XT1 icon, block-page strip + tilts, page 9 label + XT moves, lanes); flags +xed,+stomp2 (RAM)
+- 2026-12-27 xed5 pushed to GitHub (82680c5) with docs (extras XT1/XT2 everywhere)
+- 2026-12-27 xed6 [EMULATED]: F2 mode 2 tap+hold (tap = short list toggle, hold = long list momentary); stomp/mg30ed/ui/tui tests OK
