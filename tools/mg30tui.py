@@ -206,6 +206,65 @@ def send(msgs, name, live, port=None):
     return f, rx, out
 
 
+# ---------------------------------------------------------------- follow the unit (GitHub #1, 2026-12-27)
+# The unit sends CC 80 (scene 0..2) when its scene changes (footswitch, CTRL/EX.KEY switch) [HW 12-17] and a program change
+# on preset change -> the editor moves its selection there. Raw ALSA / Windows MIDI ports are exclusive: the listener keeps
+# the port open while idle and steps aside whenever anything in the editor opens the port (open_port wrapped below).
+import mg30_port, mg30_send as _MS
+_ORIG_OPEN = mg30_port.open_port
+
+
+class Listener:
+    def __init__(s, hint=None):
+        s.hint, s.pt, s.held, s.retry, s.rx = hint, None, 0, 0.0, _MS.Rx()
+
+    def pause(s):
+        s.held += 1
+        if s.pt:
+            try: s.pt.close()
+            except Exception: pass
+            s.pt = None
+
+    def resume(s): s.held = max(0, s.held - 1)
+
+    def poll(s):
+        """-> complete messages received since the last call ([] when no unit / port busy)."""
+        if s.held: return []
+        if not s.pt:
+            if time.time() < s.retry: return []
+            try: s.pt = quiet_open(s.hint)
+            except (SystemExit, OSError, Exception): s.pt = None; s.retry = time.time() + 3; return []
+        try: data = s.pt.read(0)
+        except OSError:
+            s.pause(); s.resume(); s.retry = time.time() + 3; return []
+        s.rx.feed(data); out, s.rx.msgs = s.rx.msgs, []
+        return out
+
+
+def quiet_open(hint):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf): return _ORIG_OPEN(hint)
+
+
+LISTEN = None
+
+
+def _shared_open(hint=None):
+    """open_port for everything else in the editor: the listener releases the port first, gets it back on close."""
+    if LISTEN: LISTEN.pause()
+    try: p = _ORIG_OPEN(hint)
+    except BaseException:
+        if LISTEN: LISTEN.resume()
+        raise
+    close = p.close
+    def close_and_resume():
+        try: close()
+        finally:
+            if LISTEN: LISTEN.resume()
+    p.close = close_and_resume
+    return p
+
+
 def quiet(fn):
     """run fn with stdout/stderr captured (curses owns the terminal) -> last output line (or the error)."""
     buf = io.StringIO()
@@ -265,6 +324,14 @@ class UI:
         self.flags, self.flags_known = FEAT_DEFAULT, False   # unit feature flags (read with i in LIVE)
         self.ab = {'nam': None, 'ir': None}                 # A/B compare: (slot a, slot b, current) per kind
         self.msg('source %s, tails %s' % (os.path.basename(doc.src), os.path.basename(doc.tails_src) if doc.tails_src else 'none (all NONE)'))
+
+    def on_midi(self, m):
+        """message from the unit -> follow its preset/scene. -> True if the view changed."""
+        if len(m) == 3 and m[0] & 0xF0 == 0xB0 and m[1] == 80 and m[2] < 3 and m[2] != self.s:
+            self.s = m[2]; self.msg('unit: scene %d' % (m[2] + 1)); return True
+        if len(m) == 2 and m[0] & 0xF0 == 0xC0 and m[1] in self.d.recs and m[1] != self.n:
+            self.n = m[1]; self.msg('unit: preset %s' % self.d.name(m[1])); return True
+        return False
 
     def msg(self, s, a=A_NORM):
         for line in str(s).splitlines(): self.log.append((time.strftime('%H:%M:%S ') + line, a))
@@ -942,18 +1009,26 @@ def run_curses(ui):
         try:
             curses.mousemask(curses.ALL_MOUSE_EVENTS | curses.REPORT_MOUSE_POSITION); curses.mouseinterval(250)
         except Exception: pass
+        scr.timeout(150)                                  # idle ticks: follow the unit's preset/scene (#1)
+        redraw = True
         while True:
-            H, W = scr.getmaxyx()
-            scr.erase()
-            if H < MIN_H or W < MIN_W:
-                scr.addstr(0, 0, ('terminal too small (%dx%d, need %dx%d)' % (W, H, MIN_W, MIN_H))[:W - 1])
-            else:
-                cv = Canvas(H, W); ui.draw(cv)
-                for y, x, s, a in cv.ops:
-                    try: scr.addstr(y, x, s, pal[a])
-                    except curses.error: pass
-            scr.refresh()
-            k = scr.get_wch()
+            if redraw:
+                H, W = scr.getmaxyx()
+                scr.erase()
+                if H < MIN_H or W < MIN_W:
+                    scr.addstr(0, 0, ('terminal too small (%dx%d, need %dx%d)' % (W, H, MIN_W, MIN_H))[:W - 1])
+                else:
+                    cv = Canvas(H, W); ui.draw(cv)
+                    for y, x, s, a in cv.ops:
+                        try: scr.addstr(y, x, s, pal[a])
+                        except curses.error: pass
+                scr.refresh(); redraw = False
+            try: k = scr.get_wch()
+            except curses.error: k = None                     # 150 ms without a key
+            if k is None:
+                redraw = any([ui.on_midi(m) for m in (LISTEN.poll() if LISTEN else [])])
+                continue
+            redraw = True
             if k == curses.KEY_MOUSE:
                 try: _, mx, my, _, bs = curses.getmouse()
                 except curses.error: continue
@@ -991,6 +1066,7 @@ def main():
     if '--snapshot' in a:
         ui.n = int(opt('--preset', ui.n)); ui.s = int(opt('--scene', 1)) - 1
         for k in filter(None, opt('--keys', '').split('~')):         # '~'-separated: names above or literal text (typed char by char)
+            if k.startswith('MIDI:'): ui.on_midi(bytes.fromhex(k[5:])); continue   # message from the unit, e.g. MIDI:b05002
             if k.startswith(('CLICK:', 'DCLICK:', 'WHEEL:')):
                 cv0 = Canvas(int(opt('--h', MIN_H)), int(opt('--w', MIN_W + 10))); ui.draw(cv0)
                 if k.startswith(('CLICK:', 'DCLICK:')): yy, xx = (int(v) for v in k.split(':')[1].split(',')); ui.click(yy, xx, 'double' if k[0] == 'D' else 'left')
@@ -1000,7 +1076,11 @@ def main():
         cv = Canvas(int(opt('--h', MIN_H)), int(opt('--w', MIN_W + 10))); ui.draw(cv); print(cv.text())
         if '--log' in a: print('\n'.join(t for t, _ in ui.log))
         return
-    run_curses(ui)
+    global LISTEN
+    LISTEN = Listener(opt('--port'))
+    mg30_port.open_port = _shared_open                      # every other port user (sends, backups) pauses the listener
+    try: run_curses(ui)
+    finally: LISTEN.pause()
 
 
 if __name__ == '__main__':

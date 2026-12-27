@@ -117,4 +117,13 @@ sent = []; T.send = lambda msgs, name, live, port=None: (sent.extend(msgs), ('f'
 ui.live = True; goto(ui, 'blk', 'DLY', 'model'); ui.key('<'); ui.live = False
 o5 = list(ui.d.chunk(0, 0)[94:106]); want = SX.msg(0x0d, 1, bytes(o5 + [ui.d.chunk(0, 0)[93] & 0x7f]))
 check(want in sent, 'live order message = raw 13 bytes like mg30_sysex build-order ([HW] T12)')
+# GitHub #1 (2026-12-27): follow the unit's scene (CC 80, 0-based) and preset (program change)
+ui = fresh(); n0 = ui.n
+check(ui.on_midi(bytes([0xb0, 80, 2])) and ui.s == 2 and ui.log[-1][0].endswith('unit: scene 3'), 'CC 80 = 2 from the unit -> scene 3')
+check(not ui.on_midi(bytes([0xb0, 80, 2])) and not ui.on_midi(bytes([0xb0, 80, 5])) and ui.s == 2, 'same scene / out-of-range value: no change')
+check(ui.on_midi(bytes([0xb3, 80, 0])) and ui.s == 0, 'any MIDI channel')
+other = next(k for k in sorted(ui.d.recs) if k != n0)
+check(ui.on_midi(bytes([0xc0, other])) and ui.n == other, 'program change from the unit -> that preset')
+check(not ui.on_midi(bytes([0xb0, 7, 100])) and not ui.on_midi(bytes.fromhex('f0435870000203f7')), 'other CC / SysEx replies ignored')
+L = T.Listener(); L.pause(); check(L.poll() == [] and L.pt is None, 'listener paused while another port user holds the port')
 print('mg30tui tests: %d checks OK' % ok)

@@ -146,3 +146,10 @@ Frame `f0 43 58 70 <op> <mode> <body> f7`; mode 00 read req, 02 read reply, 01 w
   Rule "member k needs member k-1 directly before it" = `FUN_114c` `[STATIC]`+`[EMULATED]` (firmware.md).
 - Consequence for goal 2: non-adjacent parallel joins (DLY∥EFX, RVB∥AMP) need a firmware patch; pre-amp MOD∥DLY works now.
 - b93 bit2 = WAH-on mirror, recomputed at boot (`FUN_68fa`); the 12-13 factory data had 18 stale chunks.
+
+## 2026-12-27 Unit -> host on scene/preset change (GitHub #1) `[HW]` (Scissors 195D6B95)
+- Footswitch scene changes: CC 80 = 0/1/2 (0-based) on channel 1; preset change: program change (0-based), plus CC 78
+  (focused block) on focus moves (work/p7/listen_scene2.txt). Scene change from an external switch on CTRL/EX.KEY (actions
+  13/14) not tested (no switch); emulator: FUN_325c(13/14) ends in the (stubbed) UI page call -> likely the same scene-change
+  path as the footswitches `[HYPOTHESIS]`.
+- mg30tui follows the unit (Listener + UI.on_midi; port shared via a wrapped mg30_port.open_port); tests in mg30tui_tests.py.
