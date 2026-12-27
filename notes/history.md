@@ -377,3 +377,4 @@ Owner notes: details are in the export file names. k done, but no export possibl
 - 2026-12-27 full regress x3full (Scissors features + xslot + DTCM state) ALL OK, REGRESS_OK; loadtime heavy/light check now compares blocks to engage
 - 2026-12-27 [HW] DTCM gap 0x20030c00-0x2003ffff unchanged over owner use (0/62464 B), noise content -> free; 0x200270c0 gap in use
 - 2026-12-27 GitHub #1: editor follows unit scene (CC 80) / preset (PC) [HW: unit sends both on footswitch/preset change]; mg30tui_tests 53 OK; external CTRL switch untested
+- 2026-12-27 v0.2.2 released (editor follows unit scene/preset, #1; firmware unchanged); reply posted on #1; first CI run failed: release/scissors-v0.2.2 folder missing -> added, re-tagged
