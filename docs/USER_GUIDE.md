@@ -63,6 +63,34 @@ Hold the **big knob UP** on the main page to open the chain-move page.
 - **TURN** selects a block. A marker shows the selected block.
 - **Tilt LEFT / RIGHT** moves the selected block along the chain.
 
+With the extra-effects feature on (development builds, flag `xed`), this page also shows the extras and the lanes:
+
+- Extras appear right after their block, labelled **XT1** / **XT2**. With more than 12 items the rows hold 7 icons.
+- **TURN** also stops on the extras.
+- **Tilt LEFT / RIGHT** on an extra moves it to the block before / after (on a block it moves the block, and its extras
+  follow it).
+- **Knob-2 click** on an extra right after WAH puts it in WAH's place (WAH is skipped); click again to put it back.
+- **Knob-1 click** puts the selected block on lane B, or back on lane A. The first lane-B block switches ROUTING on, and
+  removing the last one switches it off again. Pink bars mark lane-B blocks, pink lines mark SPLIT and MERGE, and the top
+  line shows `A|B SPLIT … MERGE …`.
+- **Knob 1 / knob 2 TURN** move SPLIT / MERGE (AUTO, then the blocks in chain order).
+- PUSH leaves the page as usual; knob-3 / knob-4 clicks keep their stock jobs.
+
+## Extra effects (XT1 / XT2): development builds
+
+Two extra effect slots, each one DLY, RVB, EFX or MOD model, run right after a block you choose. They need the flags
+`xslot` (sound) and `xed` (editing on the pedal), and are stored per scene with the preset.
+
+- **Icons**: an extra shows as the icon of its type with the label **XT1** / **XT2**: in the main page's chain row, in
+  the block page's bottom strip, and on the chain-move page.
+- **Edit on the pedal**: open the block page, select the block the extra follows, then tilt RIGHT once more. The extra's
+  page looks like the stock page of its type: TURN = model, knobs = parameters, knob-2 click = second page (models with
+  more than 4 parameters), PUSH = on/off. Tilt LEFT / RIGHT goes on to the neighbouring blocks.
+- **From the computer**: `tools/mg30ed.py xslot <preset> <scene> X1=MOD:7@MOD --live` (see [CLI.md](CLI.md)).
+- **CPU**: an extra that would not fit in the pedal's processing budget is refused (it stays silent). A guard switches
+  extras off if the pedal runs short anyway.
+- Use the unit's normal SAVE to keep changes made on the pedal.
+
 ## Themed main page
 
 The main page has a new layout and new colours. It redraws only the parts that changed, so the display updates faster after a preset or scene change.
@@ -90,6 +118,7 @@ If a patch feature gets in the way, power the unit off. Then power it on again w
 Use `tools/mg30ed.py` from the repository root (Linux, unit on USB).
 
 - `tools/mg30ed.py feat ui,edit,home,theme,exp,move9,stomp2,srmix --live` turns the listed features on for this boot only.
+  Development builds also have `xslot` (extra effects) and `xed` (extras on the block page and the chain-move page).
 - Add `--save` to keep the change after power-off.
 - `tools/mg30ed.py feat --live` shows which features are on.
 

@@ -204,8 +204,9 @@ Good to know before you start: flashing takes about 30 minutes, resets your user
 **EN version of the MG-30 Gen2 on firmware V1.0.5** only.
 
 Also worth a look: **[known issues](docs/KNOWN_ISSUES.md)** and the **[changelog](docs/CHANGELOG.md)**.
-Not in this beta yet: extra delay/reverb slots and spillover between different delay/reverb models — both are still
-too heavy for the pedal's processor.
+Not in the release image yet: **extra effects XT1/XT2** (an extra DLY, RVB, EFX or MOD after any block, shown as an XT
+icon on every page and editable on the pedal). They are in the development build, built from source; see the
+[changelog](docs/CHANGELOG.md). Spillover between different delay/reverb models is still too heavy for the pedal's processor.
 
 ---
 

@@ -75,7 +75,8 @@ static u32 hash(const char *s) { u32 h = 2166136261u; while (*s) h = (h ^ (u8)*s
    lane-B icons (runs merged); red bar under a refused (over-budget) extra. Nothing active = no changes = stock pixels.
    On any layout change slots 16..28 are invalidated so stock repaints the background first (lower slots draw first). */
 #define XI_FIRST 79
-#define CR_FIRST 81
+#define XL_FIRST 81     /* 12-27: XT1/XT2 labels (rect + 3 glyphs each) over the extra icons' stock label */
+#define CR_FIRST 89
 #define CR_LAST  95
 static int cr_n;
 static void cr_rect(int x, int y, int w, int h, u16 c) {
@@ -97,6 +98,7 @@ static u32 chain_row(void) {                       /* edits the row slots, retur
             int n = it - 12, t = g_extra_type(pl, n);
             volatile u16 *e = ELEM + 6 * (XI_FIRST + n);
             e[0] = (u16)x; e[1] = 388; e[2] = 0; e[3] = (u16)(XICON[t] + (R.on[k] ? 1 : 0)); e[4] = 0xffff; e[5] = 0xffff;
+            g_xt_label(XL_FIRST + 4 * n, XL_FIRST + 4 * n + 1, x, 446, 56, 26, n, FONT_S, 447);
             if (xslot_over && (xslot_over() >> n & 1)) cr_rect(x + 4, 474, 48, 5, C_BAD);
         }
     }

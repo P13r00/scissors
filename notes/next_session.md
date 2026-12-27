@@ -106,7 +106,37 @@ to notes/history.md. Don't add history here.
    (confirms the DTCM gap is unused) ; (2) build the flash image = Scissors config (FEAT_DEFAULT 0x3db) + xslot, owner flashes;
    (3) `dev.py xtrace` with X1 DLY:1@AMP on 26A (12-22 case): running cost ~weight? then X1 EFX 3 @WAH+replace (WAH memory).
    Note: .bss in DTCM is active for ALL features (not behind a flag) -> one active change in that image (rule 4).
-2e. NEXT (owner 12-27): edit the extras on the pedal in the stock BLOCK PAGE (page 1; long-press a block button; tilt L/R,
+2j. **xed5** 12-27 `[EMULATED]`, **[HW] OK 12-27** (owner 'works'; flags +xed +stomp2 RAM), = xed4 (key race fix) + XT1/XT2 labels on page 9 (replaces the type name, owner option B),
+   home row and block-page strip (block page: 2nd extra keeps its type label, slot limit; fw_spec.md "XT icons everywhere").
+   Full regress ALL OK (REGRESS_OK), CRC 5030B0CF. NEXT owner: flash xed5; 26A sc1 X1 MOD 7 @MOD (RAM) + flags +xed: block page strip XT1 icon
+   + tilts around XT1 (no skips), page 9 XT1 label + moves (MOD block must not move), home row XT1.
+2i. xed3 page-9/block-page test `[HW]` 12-27 (26A sc1, X1 MOD 7 @MOD, video): display OK; XT1 entry skipped sometimes
+   (key race IRQ vs main loop, fw_spec.md "xed3 on the unit") -> **xed4** = key handling in the main loop (page 1/9 key
+   pointers aliased). fw_xed/p9 tests ALL OK; full regress: see history. NEXT owner: flash xed4, same scene, repeat tilts
+   L/R around XT1 on the block page and XT1 moves on page 9 (no skips, MOD block must not move).
+2h. **STOPPED 2026-12-27 (hang rule)**: xed3 FLASHED `[HW]` CRC 34DB5448 (no postflash/backup by owner choice). Flags +xed (RAM),
+   `mg30ed xslot 100 1 X1=EFX:3@AMP --ram` (admitted: weight 14782, load 78153/85001). Owner selected 26A **scene 2** ->
+   FROZEN screen + glitchy audio (before page 9 was opened -> xp9 code not reached); restart: CRC OK, xed off (RAM).
+   Offline `[EMULATED]` fw_xcost.py xed3: **EFX:3@AMP extra = +20.1k cycles/block** (instr 9.8k + 256 uncached reads of
+   the clone WORK RAM in SDRAM 10.2k) vs weight 14 782 -> admitted overload; DLY:1@AMP = +8.2k (OK). First EFX extra on its
+   own memory on HW (earlier EFX/MOD tests ran @WAH+replace in WAH's OCRAM, MOD phaser OK).
+   UNEXPLAINED: why the S2 guard (GUARD_N 64 blocks, cap W_BUDGET) did not shed X1 (core7c shed a DLY cleanly).
+   => xslot EFX/MOD extras NOT on their own memory on the unit until explained. NEXT offline: (1) emulate the guard with this
+   case (executor cycles over threshold -> shed level 3 reached? audio IRQ total vs period incl. resident ~20k);
+   (2) EFX/MOD clone work RAM -> faster memory or weights from fw_xcost per model; (3) then retest page 9 with X1 = DLY
+   (DLY extra cost == weight [EMULATED]) or MOD @WAH+replace (HW-proven).
+2g. **xed3 BUILT** 12-27 `[EMULATED]` = xed2 (block-page entries for XT1/XT2) + page 9 with extras + lanes (xp9.c), all behind
+   flag `xed` (fw_spec.md "Page 9 with extras + lanes — BUILT"). fw_p9_tests ALL OK; full regress ALL OK (REGRESS_OK), CRC 34DB5448.
+   OWNER NEXT (after regress OK): `dev.py flash-prep xed3 --linux`, flash, `dev.py postflash xed3`, then flags +xslot,xed (RAM):
+   (1) 26A, X1 EFX @AMP from the PC -> tilt UP (page 9): XT1 tag after AMP, 7 per row; turn big knob onto XT1, tilt R/L moves it;
+   (2) X1 after WAH: knob-2 click -> XT1 in WAH's place (hear the EFX instead of WAH), click again -> back;
+   (3) select MOD, knob-1 click -> pink bar under MOD + header; knob 1 / knob 2 turns move split/merge; click again -> off;
+   (4) block page (page 1): tilt R from the anchor -> XT1 entry (xed2 part). Answer: works / what looks wrong.
+2f. FEAT_XED `[EMULATED]` 12-27 (fw_spec.md "FEAT_XED"): X1 EFX/MOD @WAH+replace is edited in the WAH entry of the block
+   page (owner choice a). Build **xed1** = xcost2 + xed (flag `xed`, dormant), CRC 1A50B324, full regress ALL OK (391 checks). HW test after flashing: 26A sc1, X1 = EFX/MOD
+   @WAH+replace from the PC, `dev.py feat` +xslot,xed (RAM), block page -> WAH: model turn / knobs / knob-2 click, CPU stays OK.
+   **[HW] 12-27: FLASHED, X1 page on WAH works** (fw_spec.md). Open: knob-2 page click on a >4-param model; sound/clicks feedback.
+2e. (superseded for X1 by 2f) edit the extras on the pedal in the stock BLOCK PAGE (page 1; long-press a block button; tilt L/R,
    turn = model, knobs = params): design + facts in fw_spec.md "On-board editing of the extras". Start offline: static pass on
    page-1 keys 0x148c and draw 0x205d4, confirm encoder IRQ context, then implement behind a new USB flag (emulator tests).
    Unit state 12-27: firmware xcost1 (CRC 2CFFD19E); xcost2 (+ home page scene fix, CRC C130B9B9) regress ALL OK (REGRESS_OK) -> flash

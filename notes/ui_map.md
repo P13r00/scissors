@@ -173,3 +173,6 @@ Page-9 draw FUN_28cbe: 12 icons slots 17..28 (2 rows of 6, x 36+124i, y 66/309),
 block's position. Stock move FUN_1270 (left) / FUN_11f0 (right): FUN_3028(G18[0x18]) -> position into u8 0x20003c0c, swap
 in the working order 0x20003bfc (AMP 3 + IR 9 move as a pair), FUN_3bfe copies it to live+94 and sends the change.
 Page table entries: 6/9/11 share encoder FUN_8e66 (ldr r0, table 0x9088; b FUN_6284); page 9 at 0x2769c.
+Page-9 keys FUN_12ec `[STATIC]` 2026-12-27: 9/6 tilt = move, 1 push / 15 / 3 = leave page, 16 knob-3 click = b93 bit0,
+7 knob-4 click = b93 bit1 (parallel joins; marks = image 150, slots 29/30); 13 knob-1 click + 4 knob-2 click unused (xed3 uses
+them: lane B / replace WAH). Redraw request u8 0x20014a18.

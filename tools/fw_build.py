@@ -198,6 +198,11 @@ def build(name, feats):
     for fe in feats:
         d = F[fe]; srcs += d['src']; xsrc += d.get('xip', []); raws += d['raw']; need_blob |= d.get('blob', True); assets |= d.get('assets', False)
         for h in d['hooks']: hooks.append(dict(h, feature=fe))
+    for fe in feats:       # 12-27: a feature may add table pointers to another feature's ptr stub (veneer area full)
+        for fn, als in F[fe].get('alias_to', {}).items():
+            hs = [h for h in hooks if h['fn'] == fn and h['kind'] == 'ptr']
+            assert len(hs) == 1, '%s: alias_to %s needs that ptr hook in the build' % (fe, fn)
+            hs[0]['alias'] = list(hs[0].get('alias', [])) + list(als)
     intended = []          # (lo, hi, label)
     blob_hi = BLOB_HI
     if assets:             # M6 slot clones at fixed ITCM addresses (position-dependent code)

@@ -177,11 +177,12 @@ static int peek_ok(u32 a, u32 n) {
 }
 
 void hk_render0(int, int) __attribute__((weak)); u32 hk_enc0(u32, u32, u32, u32) __attribute__((weak)); u32 hk_encx(u32, u32, u32, u32) __attribute__((weak));
+u32 xed_enc(u32, u32, u32, u32) __attribute__((weak));
 u32 xslot_prepare(void) __attribute__((weak)); void ui_home_prepare(void) __attribute__((weak));
 u32 hk_fs_pair(u32, u32, u32) __attribute__((weak)); u32 hk_exp1(u32, u32, u32, u32) __attribute__((weak)); void sr_wrap(float *, float *, float *, float *) __attribute__((weak));
 static u32 feat_linked(void) {                       /* which flagged features are in this image */
     return (hk_render0 ? FEAT_UI | FEAT_THEME : 0) | (hk_enc0 ? FEAT_EDIT | FEAT_THEME : 0) | (xslot_prepare ? FEAT_XSLOT | FEAT_SPILL : 0) |
-           (ui_home_prepare ? FEAT_HOME : 0) | (hk_fs_pair ? FEAT_STOMP2 : 0) | (hk_exp1 ? FEAT_EXP : 0) | (sr_wrap ? FEAT_SRMIX : 0) | (hk_encx ? FEAT_MOVE9 : 0);
+           (ui_home_prepare ? FEAT_HOME : 0) | (hk_fs_pair ? FEAT_STOMP2 : 0) | (hk_exp1 ? FEAT_EXP : 0) | (sr_wrap ? FEAT_SRMIX : 0) | (hk_encx ? FEAT_MOVE9 : 0) | (xed_enc ? FEAT_XED : 0);
 }
 static void op5a(const u8 *m) {
     int sub = m[6];

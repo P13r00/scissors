@@ -13,10 +13,11 @@
 #define FEAT_EXP   0x80u    /* F1 free EXP mapping (core7) */
 #define FEAT_SRMIX 0x100u   /* F7 S/R return-mix (core7) */
 #define FEAT_MOVE9 0x200u   /* core7d: page 9 (chain move): big-knob turn selects the block */
+#define FEAT_XED   0x400u   /* 12-27: X1 (EFX/MOD @WAH+replace) edited on the stock block page in WAH's place (xed.c) */
 #ifndef FEAT_DEFAULT
 #define FEAT_DEFAULT 0u          /* image default when no flags are saved (beta: -DFEAT_DEFAULT=...) */
 #endif
-#define FEAT_ALL   0x3ffu
+#define FEAT_ALL   0x7ffu
 /* Persistent default (owner 2026-12-18): payload bytes FEAT_PL_MARK/FEAT_PL_FLAGS of preset FEAT_PRESET scene 0's extension
    tail = {'F', flags}, written by the host (dev.py feat ... --save = op 0x5A sub 2 + sub 3, after a backup). Read once the
    RAM preset image is valid; a stale/absent tail (e.g. QuickTone overwrote that preset) = all off. */

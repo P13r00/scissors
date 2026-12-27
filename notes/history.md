@@ -384,3 +384,14 @@ Owner notes: details are in the export file names. k done, but no export possibl
 - 2026-12-27 [HW] X1 edited on the pedal (EXTRA rows) to a phaser, audible with xslot on; flags saved as default: ui,edit,xslot,home,theme,exp,move9 (backup pre_featsave_164156); owner: big knob on page 9 not working -> move9 was off in the old saved set
 - 2026-12-27 page 1 (block page) confirmed [HW] for on-board extra editing; design in fw_spec.md; queue 2e
 - 2026-12-27 xcost2 full regress ALL OK, REGRESS_OK (CRC C130B9B9), ready to flash
+- 2026-12-27 FEAT_XED: X1 (EFX/MOD @WAH+replace) on the stock block page in WAH's place, build xed1 [EMULATED] ; full regress ALL OK, CRC 1A50B324
+- 2026-12-27 [HW] xed1 flashed (1A50B324); X1 MOD @WAH+replace edited on the block page (WAH entry) OK; mg30ed xslot --ram
+- 2026-12-27 xed2 [EMULATED]: block-page entries for X1/X2 after their anchor (all types), xed.c -> XIP; page-9 design (XT1/XT2, 7/row, lanes) in fw_spec.md
+- 2026-12-27 xed2 full regress ALL OK (background run from the previous session)
+- 2026-12-27 xed3 [EMULATED]: page 9 with XT1/XT2 (7/row, tags, move by tilt), replace WAH (knob-2 click), lanes (knob-1 click, knob 1/2 turns split/merge); fw_p9_tests ALL OK; 2-draw invalidation fix
+- 2026-12-27 xed3 full regress ALL OK (REGRESS_OK), CRC 34DB5448, ready to flash
+- 2026-12-27 [HW] xed3 flashed (34DB5448); X1 EFX:3@AMP RAM + flag xed -> FREEZE + glitchy audio at scene-2 select (before page 9); fw_xcost: EFX extra +20.1k vs weight 14.8k; guard did not shed (unexplained) -> STOPPED
+- 2026-12-27 [HW] xed3 video: page 9 + lanes display OK; block page XT1 entry skipped sometimes = key race (IRQ vs main loop) -> xed4 (main-loop key hooks), xed/p9 tests ALL OK
+- 2026-12-27 xed5 [EMULATED]: XT1/XT2 labels on page 9 (owner option B), home row, block-page strip (64-slot limit: label for the first extra only); xed/p9/ui tests ALL OK
+- 2026-12-27 xed5 full regress ALL OK (REGRESS_OK), CRC 5030B0CF, ready to flash
+- 2026-12-27 [HW] xed5 flashed (5030B0CF): owner 'works' (home XT1 icon, block-page strip + tilts, page 9 label + XT moves, lanes); flags +xed,+stomp2 (RAM)

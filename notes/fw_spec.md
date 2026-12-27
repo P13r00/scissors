@@ -1008,3 +1008,135 @@ like a normal block (turn = extra model, knobs = extra params), with an "EFX2"/"
   payload in RAM tail + pedal SAVE path (ext hk_save), budget check on model change (xslot_eval), own USB flag (new
   FEAT bit) per build convention. Tests: emulator page-1 key/encoder/draw with an extra (fw_ui_tests style).
 - Open questions for the owner: title text for extras on that page; what tilt does at an extra whose anchor is moved.
+
+## 2026-12-27 FEAT_XED — X1 edited on the stock block page in WAH's place `[EMULATED]` (build xed1 = xcost2 + xed; not flashed)
+- Owner 12-27: X1 takes the WAH entry of the block page (page 1); choice **(a)**: only when X1 is already EFX/MOD
+  **@WAH+replace** (set from the PC); otherwise the WAH entry stays stock. Replaces the "virtual selection after the anchor"
+  plan for X1 (no keys hook, no tilt-order change). X2 / other anchors: not covered.
+- Active iff FEAT_XED (0x400, new USB flag) + FEAT_XSLOT, G18[4] = 0, X1 type 3/4, anchor 0, XF_REPLACE, model != 0.
+- Hook: page-1 encoder ptr 0x27624 (stock FUN_8d68) + draw ptr 0x27628 (stock 0x205d4) = aliases of the hk_encx stub
+  (fw_build `alias_to`, veneer full). move9.c hk_encx: return address 0x10db1 (FUN_10d4c blx 0x10dae) = draw, else page
+  byte. Blob-missing fallback = stub stock target FUN_8e78 for these too (same accepted risk as page 9).
+- Draw `[STATIC]` stock 0x205d4 = memset elements, FUN_2133c(&G) (EFX: FUN_20a92(0x80180000+0x1800+m*0x60, live+0x14,
+  G18[3]); MOD +0x2580, live+0x36), FUN_21300, FUN_214f4(&G) (block row), shared tail 0x2068a (dirty compare, render,
+  flip). xed.c: same calls with X1's descriptor (+4 = param block) and a jump into the stock tail (frame push {r3-r9,lr},
+  r4 0, r5 0x600, r6 0x20014a1c).
+- Encoders (IRQ): k0 = model via stock FUN_91ec on X1's model byte + mg_model_defaults_copy(id, m, x+4, 0) (stride
+  D+0x1c = 7 B for EFX/MOD, guarded <= 20); knobs = FUN_9252 logic on X1 bytes (FUN_3ffc start, FUN_9004, order {1,3,4,2},
+  max table D+0x20/0x24); knob-2 click (key 4) = page 2 when the model has > 4 params (max-table count); xslot_eval over
+  -> descriptor restored. Never writes the live chunk, WAH or the stock per-model memory (mode 1). Descriptor table
+  D = 0x2000aa74 + id*0x28 (EFX id 2, MOD id 6).
+- tools/fw_xed_tests.py (in dev.py regress): per type EFX/MOD: elements outside the block row == stock EFX/MOD page with the
+  same model/params; block row == stock with WAH selected; 6 encoder sequences == stock results on live, live chunk
+  untouched; page-2 click + draw + knob == stock; budget refusal; stock cases (not @WAH, no +replace, xslot off, other
+  block selected); page 0 editor still reachable. Shots work/p9/ui/xed_*.png (X1 page == stock MOD page pixels, only the
+  row marker sits on WAH; the row icon still says WAH).
+- Open for HW: knob-click page keys on the unit `[HYPOTHESIS]` (key 4 = knob-2 click, ui_map); X1 on/off on that page
+  (none: toe switch with +toe / PC); MIDI/QuickTone page-state message (mg_ui_page_state) not sent for X1 edits.
+- **[HW] 2026-12-27 xed1 flashed (CRC 1A50B324, no backup/IR restore by owner choice; scene UI OK).** 26A scene 2, X1 = MOD 3
+  @WAH+replace written RAM-only (new `mg30ed xslot ... --ram` = tail write, no COMMIT), flags +xed in RAM: block page WAH
+  entry shows the X1 page, owner "works"; counters draw 1248, enc 21652, model changes 3, param steps 45, refused 0, page 0.
+  (First try showed WAH: unit was on scene 1, X1 only on scene 2 = correct stock fallback.) Owner then moved X1's anchor to
+  DLY in the chain editor (anchor 7) -> WAH entry stock again, as designed. Knob-2 page click not exercised yet.
+
+## 2026-12-27 FEAT_XED part A — extras as own entries on the block page `[EMULATED]` (build xed2, not flashed)
+- Owner option 1: X1/X2 (any type DLY/RVB/EFX/MOD) get an entry right after their anchor in the page-1 tilt order; an
+  extra @WAH+replace stays in WAH's own entry. Keys handled in the IRQ before the stock page-1 handler (FUN_148c acts on
+  tilt 9/6 when pending + down + hold ms (u32 0x20014d38+4k) > 80; push key 1 at release = block on/off): RIGHT anchor ->
+  X1 -> X2 -> stock step; LEFT X2 -> X1 -> anchor; LEFT onto a block with extras = stock step then land on its last extra;
+  push on an extra = its on/off bit; footswitch/other selection change or page left -> stock block.
+- Types: DLY id 7 desc T+0x3ba0 params live+0x3d (stock also draws a TIME text line: not drawn for an extra), RVB id 8
+  T+0x3f00 live+0x46, EFX 2 / MOD 6 as before. Model step limited to xslot_model_count (clones).
+- xed.c now XIP (ITCM blob was at 52 B free; now 1528 B) through xip_gate(FEAT_XED, 2) from move9.c hk_encx; move9.c clears
+  the selection when page 1 is left (plain RAM write).
+- fw_xed_tests.py + entries: all 4 types page == stock page of that type (DLY: only the stock TIME line missing), 3 knob
+  sequences == stock each, push on/off, X1+X2 navigation both ways, short tilt, footswitch change, page leave, flag off.
+
+## 2026-12-27 Page 9 (chain move, tilt UP) with extras + lanes — DESIGN (owner 12-27), not built
+- Stock page-9 draw 0x28cbe `[STATIC]`: FUN_10e12 (clear element list + back prev copy), FUN_28c9c (bg element 16 = line
+  image 155 at 0,117), FUN_216a4(&G) (icons slots 17..28: 2 rows x 6, x 36+124c, y 66/309; marker slot 31 = white bar
+  under the selected block, e.g. x 160 y 216), tail FUN_10de2(0x21) (render n elements + flip). Icon ids per block
+  (emulator, order [5,0,1,2,3,9,4,10,6,7,8,11]): GATE 141, WAH 158, CMP 131, EFX 137, AMP 130, IR 144, EQ 139, S/R 153,
+  MOD 147, DLY 134, RVB 151, VOL 157; on/off = id pair (+1 = other state, mockup used id+1 for 'on').
+  Page-9 draw pointer = table 0x2760c + 9*16 + 12 = 0x276a8 -> alias of the hk_encx stub too (LR 0x10db1 + PAGE 9).
+- Owner decisions: extras named **XT1 / XT2** (tag on their icon); **7 icons per row** when extras exist (mockup
+  work/p9/ui/p9_mock7.png: pitch 108, x0 22, fits with the stock line image); **white selection bar must follow the
+  re-spaced layout** (mock showed it at the stock x); **replace = an option** (not dropped silently): XT right after WAH can
+  toggle 'replace WAH'.
+- Owner idea, to build: **parallel chain on this page**: knob 1 turn = split point (start of lane B), knob 2 turn = merge
+  point (end), click on the selected block = move it to lane B / back (bytes 131/132 lane mask, 133 split|merge<<4,
+  132 bit4 routing on; same rules as ui_edit.c change_chain; AUTO = 15). Needs a lane-B look on page 9 (e.g. pink bar on
+  lane-B icons + split/merge marks, as on the play page) -> mockup first.
+- Open (decide before building): which click toggles replace (proposal: knob-3 click, key 16) and which click is the lane
+  toggle (owner: 'click on a block' -> big-knob push key 1? check what the stock page 9 does with push/knob clicks:
+  keys FUN_12ec); how replace looks (proposal: XT icon drawn in WAH's place, tag 'XT1').
+
+## 2026-12-27 Page 9 with extras + lanes — BUILT `[EMULATED]` (build **xed3** = xed2 + xp9.c, flag `xed`, not flashed)
+- Static pass `[STATIC]` stock page-9 keys FUN_12ec (main loop): tilt L/R (9/6) = stock move of G18[0x18]; push (1), key 15,
+  key 3 = leave the page; **knob-3 click (16) / knob-4 click (7) = live b93 bit0 / bit1** (stock parallel joins, shown by
+  FUN_216a4 as image 150 in slots 29/30 after the MOD / DLY position; struct 0x20014f04 = positions of MOD/DLY/RVB, bit4 =
+  join shown, from FUN_114c). Encoders FUN_8e66 = clear events only. Free on page 9: knob-1 click (13), knob-2 click (4),
+  all four knob turns. Redraw request = u8 0x20014a18 (FUN_10d4c, throttled). Icon table u16 0x200024c0[0x5a + 2*id + on].
+- Input map (chosen 12-27; the owner's 'click on the block' = big-knob push is stock 'leave page' -> not taken):
+  big-knob turn = select previous/next item (blocks + XT entries; replaces move9's turn on page 9 while `xed` is on) ·
+  tilt L/R on an XT = move it (anchor = previous/next block, XF_REPLACE dropped); on a block = stock move (its XTs follow) ·
+  **knob-2 click = replace WAH toggle** (XT after WAH -> WAH's place; on the WAH place -> back after WAH; one at a time;
+  budget-checked) · **knob-1 click = lane B toggle** of the selected block (XT: its anchor); first B block turns routing on
+  (split/merge AUTO when 133 = 0), removing the last turns routing off · **knob 1 turn = split, knob 2 turn = merge**
+  (AUTO, then blocks in chain order, clamped; routing on only). Push / knob-3 / knob-4 clicks stay stock.
+- Draw: stock FUN_216a4 first, then re-placed: 7 per row (pitch 108, x0 22) when > 12 items, XT icons slots 32/33 (stock
+  icon of the type, on/off from x[1] bit6), tags 'XT1'/'XT2' (FUN_1087a, y-34), marker slot 31 follows the item, join
+  marks re-placed after their position's last item, lane-B pink bars (C_LANEB) under icons, split mark BEFORE the split
+  position / merge mark AFTER the merge position (router.c semantics; the mockup had them one block off), header
+  'A|B  SPLIT x  MERGE y' at y 2. Black rects slots 0/1 over y 0..116 / 363..479 (bg image 155 covers only 117..362).
+  Layout hash change -> both previous copies invalidated for TWO draws (bug found in the emulator: one invalidation left
+  the other framebuffer with the old layout, shown after the next flip).
+- Code tools/fwpatch/xp9.c (XIP via xip_gate(FEAT_XED, 2)); move9.c hk_encx: page-9 draw (LR 0x10db1 + PAGE 9) -> xp9_draw,
+  page-9 encoder -> xp9_enc then move9 if not consumed; selection cleared when page 9 is left. features.py 'xed' alias_to
+  + 0x276a8 (page-9 draw ptr). ITCM blob free 1416 B.
+- Tests tools/fw_p9_tests.py (in dev.py regress): flag off = stock elements + pixels; flag on + nothing active = stock
+  pixels; 7/row layout, XT icons/tags; turn walk + clamp; tilts move the XT (order/live untouched) and stock move on a
+  block; replace on/off, one-at-a-time, budget refusal, tilt drops replace; lanes click on/off, split/merge turns, bars,
+  marks, header; layout -> nothing active = clean pixels on both redraws; page leave; flag off = move9 + no lane change.
+  Shots work/p9/ui/p9_{tags,replace,lanes}.png (real code).
+- HW open `[HYPOTHESIS]`: knob-1/knob-2 click pending flags on page 9 (key ids from ui_map, clicks on the unit not yet seen
+  on this page); redraw after a click (we set 0x20014a18); stock page-9 second-buffer behaviour (emulator has no vsync).
+
+## 2026-12-27 xed3 on the unit `[HW]` (owner video work/.. ~/Downloads WhatsApp 20.09.05) -> key race -> build **xed4** `[EMULATED]`
+- 26A scene 1, X1 = MOD 7 (PHASE 90) after MOD, flags +xed (RAM). Page 9: 7/6 layout, XT1 tag, marker, lane bars + split/merge
+  marks + header all match the unit state read back (lane B = MOD, DLY, RVB; split DLY, merge MOD) `[HW]`.
+- **Bug `[HW]`** block page, 5 fps classification of the page shown: MOD -> XT1 -> RVB OK several times, but RVB -> MOD
+  (LEFT skipped XT1) at 11 s and MOD -> RVB (RIGHT skipped XT1) at 15 s. Page 9: at the end the stock MOD block sat after
+  RVB with XT1 selected (likely a tilt meant for XT1 moved its anchor block). p9 counters: move 18, lane 15, split 31, merge 59.
+- **Cause `[STATIC]`**: FUN_1b370 (audio IRQ) runs the key tick FUN_4a2 (scan, pending, hold-ms +1) and FUN_8288 ->
+  encoder dispatcher FUN_8408 on SEPARATE 1 ms counters; the stock key handlers run in the MAIN LOOP (FUN_eb8 -> table
+  page*16 + 4: page 1 FUN_148c acts on tilt held > 80 ms, page 9 FUN_12ec acts on pending at once). Our tilt handling
+  sat in the encoder path -> whenever the main loop ran between the tick and the next dispatcher pass, stock won.
+- **Fix (xed4)**: page 1 / page 9 KEY pointers (0x27620 / 0x276a0) alias the hk_encx stub too; key calls return to
+  0xeea (FUN_eb8 blx 0xee8). move9.c: page 9 -> xp9_keys() then stock FUN_12ec; page 1 -> xed_keys(0), stock FUN_148c,
+  xed_keys(1) (LEFT landing on the last extra in the same pass). Encoders (turns) stay in the IRQ path. All tilt/click
+  handling (xed nav, push on/off, knob-2 page click; xp9 XT move, replace, lane click) now in the main loop.
+  Blob-missing fallback for the key pointers = stub stock target FUN_8e78 (same accepted risk as the other aliases).
+- Tests: fw_xed_tests / fw_p9_tests drive keys through the real dispatcher (FUN_eb8 from 0xeca); new race checks: main loop
+  handles a held RIGHT/LEFT before any encoder pass -> XT entry reached / landed. fw_xed_tests draw compare ignores
+  id-0xffff slots (stock text leftovers, never drawn).
+- Seen, not changed (owner to decide): block page bottom row has no XT icon (marker stays on the anchor while the XT page
+  shows); XT page title = the type name ('MOD'), not 'XT1'.
+
+## 2026-12-27 XT icons everywhere (owner: "XT1 icon when possible"; page 9 option B) — build **xed5** `[EMULATED]`
+- Shared helper ui_gfx.h g_xt_label(): black rect over the icon's baked type label + 'XT1'/'XT2' glyph elements (font
+  base, advance from bank C table 0x801b0000 + id*12 + 4), centred. Smallest font in the unit = 21 px (scan of bank C: 38,
+  62, 48, 38, 28, 47, 21 px); small row icons are 56x84 (box y 388..443, label 454..467) -> label band y 446..471 fits.
+- Page 9 (xp9.c): label 'XT1' replaces the type name under the big icon (rect y+108 h 34, 28 px glyphs y+114); no tag.
+- Home row (ui.c chain_row): label slots 81..88 (rect + 3 glyphs per extra); lane rects now 89..95 (was 81..95).
+- Block page strip (xed.c row_fix): the page-1 draw is ours whenever the strip holds extras (plain stock path only:
+  memset, FUN_2133c, FUN_21300, FUN_214f4, tail 0x2068a; IR selected / EQ model 4 stay stock); strip re-spaced like the
+  home row (> 12 items), XT icons + labels, marker (slot 29, bank-B 268 at x+21 y 373) on the item being edited.
+  **Limit `[STATIC]`**: the stock tail renders slots 0..63 only (movs r0, #0x40 at 0x2068c; 64-entry dirty array) and the
+  only never-drawn slots after the strip bg are 30, 31, 60..63 (emulated scan over all blocks/models/pages) -> first extra
+  = icon 30 + label 31/60..62; a second extra = icon 63 with its stock type label. Strip layout change -> slots 16..31 +
+  60..63 invalidated for 2 draws; after the extras go away our path draws until the stock strip is repainted (rhash).
+- Tests: fw_xed_tests strip section (page == stock outside the strip, 13-item spacing, icon + label, marker on stock block
+  / XT entry, IR untouched, XT removed -> clean pixels on both redraws); fw_p9_tests label checks. Shots work/p9/ui/
+  xt_blockpage.png, xt_home.png, p9_tags.png (now labels).
+

@@ -34,6 +34,12 @@ FEATURES = {
     # alias: page 9's encoder pointer (0x276a4, stock FUN_8e66) -> the same stub (veneer area full)
     'edit': dict(src=['ui_edit.c', 'ui_gfx.c', 'ext.c', 'move9.c'], hooks=[dict(kind='ptr', site=0x27614, fn='hk_encx', alias=[0x276a4])], raw=[],
                  xip=['ui_edit.c', 'ui_gfx.c']),   # FEAT_EDIT
+    # 12-27 FEAT_XED: X1 (EFX/MOD @WAH+replace) edited on the stock block page (page 1) in WAH's place. ITCM (encoder runs in
+    # the audio IRQ; code in XIP behind xip_gate(FEAT_XED, 2), like the editor). Page 1's encoder (0x27624, stock FUN_8d68) + draw (0x27628, stock 0x205d4) pointers -> the 'edit'
+    # feature's hk_encx stub (move9.c dispatches by page / return address). Needs 'edit' + 'xslot'.
+    # 12-27 + page 9 (chain move) with extras XT1/XT2 + lanes (xp9.c): page 9's draw pointer (0x276a8, stock FUN_28cbe) too.
+    # 12-27 race fix: page 1 / page 9 KEY pointers (0x27620 FUN_148c, 0x276a0 FUN_12ec) too (main-loop key handling).
+    'xed': dict(src=['xed.c', 'xp9.c', 'ext.c', 'move9.c'], hooks=[], raw=[], alias_to={'hk_encx': [0x27624, 0x27628, 0x276a8, 0x27620, 0x276a0]}, xip=['xed.c', 'xp9.c']),
     # P-par: stock parallel joins for non-adjacent MOD/DLY/RVB members (DLY||EFX, RVB||AMP with byte 93 bits 0/1).
     # FUN_114c (control-side member list) clears byte 93 bit0/bit1 unless members are adjacent [STATIC][HW 2026-12-17];
     # the audio builder FUN_146ee handles non-adjacent members already [EMULATED E1/E2]. Patch = NOP the two clearing stores.

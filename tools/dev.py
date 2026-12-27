@@ -14,7 +14,7 @@
   dev.py alsa0db                MG-30 host PCM gains to 0 dB (reset on every re-enumeration)
   dev.py cpu measure|sweep [S]  M5 CPU cycles per block (firmware with 'cpum'); sweep = every model via the unsaved edit
                                 buffer, restored + preset reselected at the end (tools/mg30_cpu.py, results work/m5/)
-  dev.py feat [ui,edit,xslot,home,theme,spill,stomp2,exp,srmix,move9|none|all] [--save]  USB enable flags (RAM); --save = backup, then store as the
+  dev.py feat [ui,edit,xslot,home,theme,spill,stomp2,exp,srmix,move9,xed|none|all] [--save]  USB enable flags (RAM); --save = backup, then store as the
                                 power-on default (preset 127 scene 0 extension tail; QuickTone overwrite of 127 = all off)
   dev.py weights                M6 weight table from the newest work/m5/sweep_*.json (gen_tables.py; falls back to the
                                 provisional emulated table) + synthetic-sweep self-test; then rebuild the image
@@ -139,6 +139,8 @@ def regress(build):
     syms = subprocess.run(['arm-none-eabi-nm', os.path.join(ROOT, 'work/fw_patched', build, 'blob.elf')], capture_output=True, text=True).stdout
     if 'g_paint' in syms: run(PY, os.path.join(T, 'fw_draw_tests.py'), build, 'core7d0')   # core7d: dirty tiles == core7c pixels
     if 'hk_encx' in syms: run(PY, os.path.join(T, 'fw_move9_tests.py'), build)
+    if 'xed_enc' in syms: run(PY, os.path.join(T, 'fw_xed_tests.py'), build)        # 12-27 FEAT_XED: X1 on the block page
+    if 'xp9_draw' in syms: run(PY, os.path.join(T, 'fw_p9_tests.py'), build)        # 12-27 page 9: extras XT1/XT2 + lanes
     if 'g_paint' in syms: run(PY, os.path.join(T, 'mg30ed_guard_tests.py'))   # 12-20 lock-up: no XIP fetch from IRQ paths / during flash writes
     print('regress %s: ALL suites passed' % build)
     binf = glob.glob(os.path.join(ROOT, 'work/fw_patched', build, 'MG-30_EN_GEN2_V1.0.5_*.bin'))[0]   # stamp: flash-prep may skip a re-run for this exact image

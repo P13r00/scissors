@@ -104,6 +104,20 @@ Sets lane B for one scene: which blocks run in parallel, where the split and mer
 
 **Save on the unit after `route`.** The change lives in the edit buffer until you press SAVE on the unit. If you switch presets first, the change is lost.
 
+### xslot (development builds)
+
+Sets the extra effects XT1 / XT2 of one scene: type, model and the block they follow. Needs a development build with
+the `xslot` feature (see the [changelog](CHANGELOG.md)).
+
+    python3 tools/mg30ed.py xslot 100 0 X1=MOD:7@MOD --live
+    python3 tools/mg30ed.py xslot 100 0 X1=DLY:5@AMP X2=RVB:1@RVB --live
+    python3 tools/mg30ed.py xslot 100 0 X1=off --live
+
+- `X1=TYPE:model@BLOCK`: TYPE is DLY, RVB, EFX or MOD; the model is a number or a name; the extra runs right after BLOCK.
+- `@WAH+replace`: the extra takes WAH's place (WAH is skipped).
+- The tool checks the CPU budget first and refuses an extra that does not fit.
+- The change is committed to the preset; `--ram` writes it to the unit's memory only (gone after a preset change).
+
 ### feat
 
 Turns Scissors features on or off for the current boot. No argument shows the current state.
@@ -194,7 +208,8 @@ A firmware flash erases the picture. `tools/dev.py postflash` puts the Scissors 
 
 ## Not in this release
 
-Developer commands (peek, dumpram, lat, xinfo, budget) are not covered here; extra slots and spillover are not in this release.
+Developer commands (peek, dumpram, lat, xinfo, budget) are not covered here; spillover is not in this release, and the
+extra slots (`xslot` above) are in development builds only.
 
 ## The terminal editor (mg30tui)
 

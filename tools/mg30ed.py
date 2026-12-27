@@ -375,7 +375,9 @@ def main():
         if pl is None: sys.exit(1)
         msgs = []
         for off, d in pl: msgs += write_tail(n, s, 4 + off, d)
-        commit_guard([n], live); send(msgs + [m5a(1, 3, [n])], 'xslot%d_%d' % (n, s), live, port)
+        if '--ram' in sys.argv:          # 12-27: RAM image only (no COMMIT = no flash write; gone at power-off, kept by SAVE on the unit)
+            send(msgs, 'xslot%d_%d_ram' % (n, s), live, port)
+        else: commit_guard([n], live); send(msgs + [m5a(1, 3, [n])], 'xslot%d_%d' % (n, s), live, port)
     elif cmd in ('xinfo', 'budget'):
         if cmd == 'budget':
             v = int(a[1]); assert 1000 <= v < 1 << 21
@@ -383,7 +385,7 @@ def main():
         else: m = m5a(0, 6)
         for r in replies(send([m], cmd, live, port), cmd == 'budget' and 7 or 6): print(describe_xinfo(r))
     elif cmd == 'feat':
-        F = {'ui': 1, 'edit': 2, 'xslot': 4, 'home': 8, 'theme': 16, 'spill': 32, 'stomp2': 64, 'exp': 128, 'srmix': 256, 'move9': 512}
+        F = {'ui': 1, 'edit': 2, 'xslot': 4, 'home': 8, 'theme': 16, 'spill': 32, 'stomp2': 64, 'exp': 128, 'srmix': 256, 'move9': 512, 'xed': 1024}
         if len(a) < 2: v = None
         elif a[1] == 'none': v = 0
         elif a[1] == 'all': v = sum(F.values())

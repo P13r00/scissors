@@ -25,7 +25,7 @@ SECTIONS = {'stomp': (0x00, 8), 'x1': (0x08, 24), 'x2': (0x20, 24), 'long': (0x3
 XS_CODE = {v[0]: k for k, v in E.XS_TYPES.items()}
 EXTRAS = '--extras' in sys.argv     # extra slots (xslot) are not in Scissors v0.1.0-beta.1: hidden unless --extras (dev builds)
 FEATS = [('ui', 1, 'status line'), ('edit', 2, 'editor'), ('home', 8, 'main page'), ('theme', 16, 'colours'),
-         ('stomp2', 64, 'stomp+'), ('exp', 128, 'EXP map'), ('srmix', 256, 'S/R mix'), ('move9', 512, 'move select')]
+         ('stomp2', 64, 'stomp+'), ('exp', 128, 'EXP map'), ('srmix', 256, 'S/R mix'), ('move9', 512, 'move select'), ('xed', 1024, 'X1 on block page')]
 FEAT_DEFAULT = 0x3db               # Scissors firmware built-in default (all eight)
 PYSYS = '/usr/bin/python3'         # bootpic.py needs Pillow (system python)
 STATUS = ['NONE', 'VALID', 'STALE']

@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased: development firmware (build `xed5`, built from source, not in a release image yet)
+
+Tested on a pedal (2026-12-27). Everything below stays off until switched on (flags `xslot` and `xed`).
+
+- **Extra effects XT1 / XT2.** Two extra slots, each a DLY, RVB, EFX or MOD model, placed after any block of the chain
+  (on that block's lane). Set them from the computer (`mg30ed.py xslot`) or on the pedal.
+- **XT icons everywhere.** An extra shows as the icon of its type labelled **XT1** / **XT2**: in the chain row of the main
+  page, in the bottom strip of the block page, and on the chain-move page.
+- **Edit extras on the pedal (block page).** Tilt LEFT / RIGHT past a block to reach its extras. Each extra has its own
+  page, like the stock page of its type: TURN = model, knobs = parameters, knob-2 click = second parameter page,
+  PUSH = on/off.
+- **Chain-move page with extras and lanes.** TURN selects blocks and extras; tilt LEFT / RIGHT on an extra moves it
+  to another block; knob-2 click puts an extra in WAH's place ("replace WAH") and back; knob-1 click puts the selected
+  block on lane B or back; knob 1 / knob 2 turns set SPLIT / MERGE.
+- **Lower CPU cost of the extras** (their working state moved to fast memory) and a CPU guard that switches an extra
+  off when the pedal runs out of processing time.
+- Fix: a tilt on the block page or the chain-move page could skip an extra or move the wrong block (input timing).
+
+Known limits: see [KNOWN_ISSUES.md](KNOWN_ISSUES.md) ("Extra effects").
+
 ## v0.2.1 (2026-12-22)
 
 Firmware: unchanged (same beta image, CRC 195D6B95). The editor got easier to use:
