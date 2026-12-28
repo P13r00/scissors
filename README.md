@@ -6,8 +6,8 @@
 make every footswitch do what you want, point your expression pedal at any knob — all from the pedal itself,
 no computer needed while you play.
 
-> **Beta (v0.2.1).** Unofficial, not made or supported by NUX. Every feature here was tested on a real MG-30
-> (except the editor's newest live controls — on/off, model, reorder — see the changelog), but use it at your own risk and back up your presets first. Going back to the official firmware is always possible
+> **v0.3.0.** Unofficial, not made or supported by NUX. Every feature here was tested on a real MG-30
+> (except the editor's newest live controls — on/off, model, reorder — and the tap+hold footswitch mode; see the changelog), but use it at your own risk and back up your presets first. Going back to the official firmware is always possible
 > (see [Setting it up](#setting-it-up)).
 
 ---
@@ -204,10 +204,10 @@ Good to know before you start: flashing takes about 30 minutes, resets your user
 **EN version of the MG-30 Gen2 on firmware V1.0.5** only.
 
 Also worth a look: **[known issues](docs/KNOWN_ISSUES.md)** and the **[changelog](docs/CHANGELOG.md)**.
-Not in the release image yet: **extra effects XT1/XT2**. XT1 is a drive or modulation that can sit after any block; XT2
-is a delay or reverb. Both show as XT icons on every page and are editable on the pedal. They are in the development
-build, built from source; see the [changelog](docs/CHANGELOG.md). Spillover between different delay/reverb models is
-still too heavy for the pedal's processor.
+New in v0.3.0: **extra effects XT1/XT2**, on by default. XT1 is a drive or modulation that can sit after any block; XT2
+is a delay or reverb. Both show as XT icons on every page and are editable on the pedal; see the
+[changelog](docs/CHANGELOG.md). Spillover between different delay/reverb models is still too heavy for the pedal's
+processor.
 
 ---
 
@@ -221,6 +221,19 @@ still too heavy for the pedal's processor.
 | `assets/bootlogo/` | the Scissors logo (SVG source + 800×480 boot pictures) |
 | `release/` | per-release checksums and CRC |
 | `notes/` | the reverse-engineering research log behind all of this (technical) |
+| `zdl_porting/` | study: porting Zoom ZDL effects (from C source) to the MG-30, with the measurement harness |
+
+## License
+
+Copyright (C) 2026 P13r00. Scissors is free software: you can redistribute it and/or modify it under the terms of the
+**GNU General Public License, version 3 or (at your option) any later version** ([LICENSE](LICENSE)). Anyone who
+distributes Scissors, a modified version or a project that includes its code must publish the complete source under the
+same licence. This applies to all versions of Scissors.
+
+The licence covers this repository only. It does not cover NUX's firmware: the release ships a patch with Scissors'
+own code, and each user applies it to the official NUX file themselves.
+
+The pedal's screen glyphs are rendered from the fonts Bebas Neue and Barlow (SIL Open Font License 1.1).
 
 Scissors is an independent project. NUX and MG-30 are trademarks of their owner; this project is not affiliated with
 or endorsed by NUX.

@@ -1,9 +1,13 @@
 # Changelog
 
-## Unreleased: development firmware (build `xed7`, built from source, not in a release image yet)
+## v0.3.0 (2026-12-28)
 
-Flashed and tested on a pedal (2026-12-28, CRC 44A6DCE9). Everything below stays off until switched on (flags `xslot`
-and `xed`; the knob-click menus come with the themed main page).
+**New firmware** (CRC 9F9A3FB8, see `release/scissors-v0.3.0/CRC.txt`). Extra effects are now in the release image and
+**on by default**: built-in default flags 0x7df = ui, edit, xslot, home, theme, stomp2, exp, srmix, move9, xed
+(v0.1.0-beta.1 .. v0.2.2 had 0x3db, without xslot/xed). Switch features off with `mg30ed.py feat ... --save`.
+The same code as development build xed7 (CRC 44A6DCE9), which was flashed and tested on a pedal on 2026-12-28; the
+release image differs only in its name and default flags and was checked in the emulator (full regression), not
+flashed separately. The editor (`mg30tui`) now shows the extra slots by default (`--no-extras` hides them).
 
 - **Extra effects XT1 / XT2 (xed7).** XT1 is a drive or modulation that runs in WAH's memory, so it can sit after any
   block of the chain. XT2 is a delay or reverb with its own memory. [HW]
@@ -38,6 +42,14 @@ Tested on a pedal (2026-12-27). Everything below stays off until switched on (fl
 - Fix: a tilt on the block page or the chain-move page could skip an extra or move the wrong block (input timing).
 
 Known limits: see [KNOWN_ISSUES.md](KNOWN_ISSUES.md) ("Extra effects").
+
+## v0.2.2 (2026-12-27)
+
+Firmware: unchanged (same beta image, CRC 195D6B95). Editor fix:
+
+- **The editor follows the pedal** (fixes #1): scene changes made on the MG-30 (footswitches, CC 80) and preset changes
+  (program change) now move the editor's selection. The editor keeps the pedal's MIDI port open while idle.
+  [HW] for footswitch scene changes and preset changes; an external CTRL / EX.KEY scene switch is untested.
 
 ## v0.2.1 (2026-12-22)
 

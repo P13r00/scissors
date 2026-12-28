@@ -68,7 +68,7 @@ to notes/history.md. Don't add history here.
 ## Queue (in order)
 00. **xed7 FLASHED 2026-12-28 `[HW]`** CRC 44A6DCE9, presets/IRs/tails == pre-flash (backup 20261228_pre_xed7 + .tails.bin),
    flags as saved. 26A scene 1 params restored (were all 127, unknown cause). Stomp mode on 26A [HW] OK.
-   Open: XT2 on 26A scene 2 went silent once, not reproduced. xed7 checklist 1-7 ALL WORK [HW] 12-28. Next: commit/push batch xed6+xed7 when the owner asks. Parked: ZDL porting study (zdl_porting/).
+   Open: XT2 on 26A scene 2 went silent once, not reproduced. xed7 checklist 1-7 ALL WORK [HW] 12-28. Released as v0.3.0 (CRC 9F9A3FB8, extras on by default, GPL-3.0-or-later). Parked: ZDL porting study (zdl_porting/).
 0. core7b `[HW]` 12-20 evening: flashguard fix OK, S1/boot OK, stomp2 OK, srmix OK, exp works but only with toe switch/WAH on,
    editor opens but redraws constantly + knob map off, xslot -> overload lock-up (fw_spec.md "2026-12-20 (night)").
    Unit: core7b, flags none (saved), 2B sc0 tail = stomp lists + EXP1->EFX.3 + srmix on; 22C sc0 tail = X1 DLY (dormant).

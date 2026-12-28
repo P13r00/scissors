@@ -4,9 +4,8 @@
 - **EXP pedal with toe switch.** The WAH follows the stock toe-switch behaviour. This is how it was tested.
 - **Flashing resets user IRs.** Any flash, including this one, resets user IRs to factory. Back them up first.
 - **Unofficial firmware.** NUX support does not cover this firmware. To return to stock, restore the official V1.0.5 firmware (see [INSTALL.md](INSTALL.md)).
-- **Not in the release image.** Extra effects (XT1/XT2) are in development builds only (built from source); spillover
-  across different models is not included. See [CHANGELOG.md](CHANGELOG.md).
-- **Extra effects (development builds).**
+- **Not in the release image.** Spillover across different delay/reverb models is not included. See [CHANGELOG.md](CHANGELOG.md).
+- **Extra effects (XT1/XT2, on by default since v0.3.0).**
   - XT1 runs in WAH's memory: with the `xed` flag on, only the drive and modulation models on its list are accepted.
     An EFX or MOD model off that list is refused.
   - While a stock knob-click menu is open, the chain row is the stock one (no XT icons) until it closes.

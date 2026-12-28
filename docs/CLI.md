@@ -1,6 +1,6 @@
 # Scissors CLI reference
 
-Command-line reference for the Scissors firmware (v0.1.0-beta.1) on the NUX MG-30 Gen2. Use it with the unit on USB, in normal mode. For the unit controls, read [USER_GUIDE.md](USER_GUIDE.md). For installing, read [README.md](../README.md).
+Command-line reference for the Scissors firmware (v0.3.0) on the NUX MG-30 Gen2. Use it with the unit on USB, in normal mode. For the unit controls, read [USER_GUIDE.md](USER_GUIDE.md). For installing, read [README.md](../README.md).
 
 Run every command from the repository root, for example `python3 tools/mg30ed.py info`.
 
@@ -63,7 +63,7 @@ Sets the footswitch lists for a preset: which blocks DOWN, UP and CTRL toggle. T
 - `L=`, `M=`, `C=`: the block lists for DOWN, UP and CTRL.
 - `ctrl=stock|toggle|scene`: the CTRL mode.
 - `scene=0..2`: which scene the lists belong to. Lists are per scene.
-- `down=toggle|mom|tap+hold` and `up=toggle|mom|tap+hold`: `toggle` latches each press. `mom` is momentary, on only while the switch is held. `tap+hold` (development builds, [EMULATED]): a tap toggles the short list (`L=`, `M=`), a hold switches the long list (`longD=`, `longU=`) on while held. The default is `toggle`.
+- `down=toggle|mom|tap+hold` and `up=toggle|mom|tap+hold`: `toggle` latches each press. `mom` is momentary, on only while the switch is held. `tap+hold` (v0.3.0, [EMULATED]): a tap toggles the short list (`L=`, `M=`), a hold switches the long list (`longD=`, `longU=`) on while held. The default is `toggle`.
 - `longD=` and `longU=`: the blocks that a long press of DOWN or UP toggles, for example `longD=DLY,RVB`.
 - `longt=600`: the long-press time in milliseconds. The tool accepts 10 to 2550 ms in steps of 10.
 
@@ -104,10 +104,10 @@ Sets lane B for one scene: which blocks run in parallel, where the split and mer
 
 **Save on the unit after `route`.** The change lives in the edit buffer until you press SAVE on the unit. If you switch presets first, the change is lost.
 
-### xslot (development builds)
+### xslot
 
-Sets the extra effects XT1 / XT2 of one scene: type, model and the block they follow. Needs a development build with
-the `xslot` feature (see the [changelog](CHANGELOG.md)).
+Sets the extra effects XT1 / XT2 of one scene: type, model and the block they follow. Needs Scissors v0.3.0 or a later
+build with the `xslot` feature (see the [changelog](CHANGELOG.md)).
 
     python3 tools/mg30ed.py xslot 100 0 X1=MOD:7@MOD --live
     python3 tools/mg30ed.py xslot 100 0 X1=DLY:5@AMP X2=RVB:1@RVB --live
@@ -211,8 +211,7 @@ A firmware flash erases the picture. `tools/dev.py postflash` puts the Scissors 
 
 ## Not in this release
 
-Developer commands (peek, dumpram, lat, xinfo, budget) are not covered here; spillover is not in this release, and the
-extra slots (`xslot` above) are in development builds only.
+Developer commands (peek, dumpram, lat, xinfo, budget) are not covered here; spillover is not in this release.
 
 ## The terminal editor (mg30tui)
 

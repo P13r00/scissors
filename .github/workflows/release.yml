@@ -61,7 +61,7 @@ jobs:
           R=release/scissors-v$V
           mkdir -p out
           cp dist/* out/
-          cp $R/scissors-patcher.html $R/*.scp $R/SHA256SUMS $R/CRC.txt out/
+          cp $R/scissors-patcher.html $R/*.scp $R/SHA256SUMS $R/CRC.txt LICENSE out/
           (cd out && sha256sum scissors-* > TOOLS_SHA256SUMS)
           ls -la out
       - uses: softprops/action-gh-release@v2
@@ -70,6 +70,8 @@ jobs:
           prerelease: ${{ contains(github.ref_name, 'beta') }}
           body: |
             **Scissors ${{ github.ref_name }}** — custom firmware for the NUX MG-30 Gen2 (EN, V1.0.5).
+
+            **License:** GNU General Public License v3.0 or later (GPL-3.0-or-later). See `LICENSE`.
 
             1. Download NUX's official MG-30 EN Gen2 V1.0.5 firmware.
             2. Open `scissors-patcher.html` (works offline) and drop NUX's `.bin` on it — or run `scissors patch MG-30_EN_GEN2_V1.0.5.bin`.

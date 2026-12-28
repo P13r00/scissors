@@ -33,7 +33,7 @@ Rows, from top to bottom:
 
 ### STOMP+ page
 
-Footswitch behaviour for the stomp lists: momentary or latching per switch, the long-press time, and the blocks a long press toggles. Development builds also offer **tap+hold** per switch (see "Stomp lists").
+Footswitch behaviour for the stomp lists: momentary or latching per switch, the long-press time, and the blocks a long press toggles. Since v0.3.0 there is also **tap+hold** per switch (see "Stomp lists").
 
 ### EXP page
 
@@ -63,7 +63,7 @@ Hold the **big knob UP** on the main page to open the chain-move page.
 - **TURN** selects a block. A marker shows the selected block.
 - **Tilt LEFT / RIGHT** moves the selected block along the chain.
 
-With the extra-effects feature on (development builds, flag `xed`), this page also shows the extras and the lanes:
+With the extra-effects feature on (flag `xed`, on by default since v0.3.0), this page also shows the extras and the lanes:
 
 - Extras appear right after their block, labelled **XT1** / **XT2**, even when empty. With more than 12 items the rows
   hold 7 icons.
@@ -77,7 +77,7 @@ With the extra-effects feature on (development builds, flag `xed`), this page al
 - **Knob 1 / knob 2 TURN** move SPLIT / MERGE (AUTO, then the blocks in chain order).
 - PUSH leaves the page as usual; knob-3 / knob-4 clicks keep their stock jobs.
 
-## Extra effects (XT1 / XT2): development builds
+## Extra effects (XT1 / XT2)
 
 Two extra effect slots. **XT1** is a drive or modulation; it runs in WAH's memory, so it can sit after any block.
 **XT2** is a delay or reverb. They need the flags `xslot` (sound) and `xed` (editing on the pedal), and are stored per
@@ -108,7 +108,7 @@ To use the stock main page with the status line instead, switch the themed page 
 
 The footswitches DOWN, UP and CTRL toggle the block sets you chose on the BUTTONS page. Each press switches the chosen blocks on or off.
 
-Development builds: DOWN or UP can be set to **tap+hold** on the STOMP+ page. A tap toggles the short list. Holding the
+Since v0.3.0, DOWN or UP can be set to **tap+hold** on the STOMP+ page. A tap toggles the short list. Holding the
 switch turns the long list on while it is held, and off again on release. Status: [EMULATED] (tested in the emulator).
 
 ## EXP mapping
@@ -127,8 +127,9 @@ If a patch feature gets in the way, power the unit off. Then power it on again w
 
 Use `tools/mg30ed.py` from the repository root (Linux, unit on USB).
 
-- `tools/mg30ed.py feat ui,edit,home,theme,exp,move9,stomp2,srmix --live` turns the listed features on for this boot only.
-  Development builds also have `xslot` (extra effects) and `xed` (extras on the block page and the chain-move page).
+- `tools/mg30ed.py feat ui,edit,xslot,home,theme,exp,move9,stomp2,srmix,xed --live` turns the listed features on for this
+  boot only (this list = the v0.3.0 defaults; `xslot` = extra effects, `xed` = extras on the block page and the
+  chain-move page). Leave a name out to switch that feature off.
 - Add `--save` to keep the change after power-off.
 - `tools/mg30ed.py feat --live` shows which features are on.
 

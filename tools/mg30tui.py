@@ -23,7 +23,7 @@ BK = ENV.BACKUPS + os.sep
 TL = 0x72                       # tail size (header 4 B + payload)
 SECTIONS = {'stomp': (0x00, 8), 'x1': (0x08, 24), 'x2': (0x20, 24), 'long': (0x38, 5), 'exp': (0x40, 24), 'srmix': (0x58, 1)}
 XS_CODE = {v[0]: k for k, v in E.XS_TYPES.items()}
-EXTRAS = '--extras' in sys.argv     # extra slots (xslot) are not in Scissors v0.1.0-beta.1: hidden unless --extras (dev builds)
+EXTRAS = '--no-extras' not in sys.argv   # extra slots (xslot): in Scissors v0.3.0 and later; --no-extras hides them (older firmware)
 FEATS = [('ui', 1, 'status line'), ('edit', 2, 'editor'), ('home', 8, 'main page'), ('theme', 16, 'colours'),
          ('stomp2', 64, 'stomp+'), ('exp', 128, 'EXP map'), ('srmix', 256, 'S/R mix'), ('move9', 512, 'move select'), ('xed', 1024, 'X1 on block page')]
 FEAT_DEFAULT = 0x3db               # Scissors firmware built-in default (all eight)

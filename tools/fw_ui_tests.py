@@ -245,7 +245,7 @@ if __name__ == '__main__':
     _m = _re.search(r'-DFEAT_DEFAULT=(0x[0-9a-fA-F]+|\d+)u?', _cf); FDEF = int(_m.group(1), 0) if _m else 0
     e = SCR.setup(B); fp = frames(e)
     if 'g_feat' in SYM and FDEF:                       # beta: built-in default flags when nothing is saved
-        g = e.r32(SYM['g_feat']); check(g == FDEF & 0x3ff, 'power-on, nothing saved: built-in default flags %#x (expect %#x)' % (g, FDEF))
+        g = e.r32(SYM['g_feat']); check(g == FDEF & 0x3fff, 'power-on, nothing saved: built-in default flags %#x (expect %#x)' % (g, FDEF))
         X.send(e, X.op5a(1, 10, [0, 0])); fp = frames(e, 3)      # all off = stock (both buffers repainted)
     check(fs == fp, 'framebuffers identical (2 frames, both buffers)')
     if 'g_feat' in SYM:
