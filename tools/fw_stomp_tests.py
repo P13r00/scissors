@@ -55,6 +55,12 @@ if 'ext' in SYM:
     key(e, DOWN, 0, 1, 0); x = pair(e)
     check(e.r8(plx + 9)[0] == b0 ^ 0x40 and blk(e, 7) == d0 ^ 0x40, 'DOWN: X1 byte %02x->%02x, DLY %02x->%02x' % (b0, e.r8(plx + 9)[0], d0, blk(e, 7)))
     key(e, DOWN, 0, 1, 0); pair(e); e.w8(plx, mL); e.w8(plx + 8, [0, 0, 0, 0])
+    if 'g_feat' in SYM:                                    # xed7 (12-28): X1 MOD (PHASE 90) in a list toggles only with FEAT_XED
+        e.w8(plx + 8, [4, 0x07, 6, 0]); e.w8(plx, [mL[0], mL[1] | 0x10]); f0 = e.r32(SYM['g_feat'])
+        e.w32(SYM['g_feat'], f0 & ~0x400); b0 = e.r8(plx + 9)[0]; key(e, DOWN, 0, 1, 0); pair(e); b1 = e.r8(plx + 9)[0]
+        e.w32(SYM['g_feat'], f0 | 0x400); key(e, DOWN, 0, 1, 0); pair(e); b2 = e.r8(plx + 9)[0]
+        check(b1 == b0 and b2 == b0 ^ 0x40, 'X1 MOD in list L: xed off untouched (%02x->%02x), xed on toggled (%02x)' % (b0, b1, b2))
+        key(e, DOWN, 0, 1, 0); pair(e); e.w32(SYM['g_feat'], f0); e.w8(plx, mL); e.w8(plx + 8, [0, 0, 0, 0])
 key(e, DOWN, 1, 0, 1500); x = pair(e); key(e, DOWN, 0, 0, 0)
 check(x == 0, 'DOWN hold 1.5 s swallowed (stock would return bit1 -> bank/tuner page): r=%#x' % x)
 print('== stomp mode CTRL short (mode toggle): list C (AMP) at release')

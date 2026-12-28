@@ -66,6 +66,9 @@ to notes/history.md. Don't add history here.
 - Owner decision 12-20: stay on core7, NO saves on the unit, 1A stays blank until core7b is flashed.
 
 ## Queue (in order)
+00. **xed7 FLASHED 2026-12-28 `[HW]`** CRC 44A6DCE9, presets/IRs/tails == pre-flash (backup 20261228_pre_xed7 + .tails.bin),
+   flags as saved. 26A scene 1 params restored (were all 127, unknown cause). Stomp mode on 26A [HW] OK.
+   Open: XT2 on 26A scene 2 went silent once, not reproduced. xed7 checklist 1-7 ALL WORK [HW] 12-28. Next: commit/push batch xed6+xed7 when the owner asks. Parked: ZDL porting study (zdl_porting/).
 0. core7b `[HW]` 12-20 evening: flashguard fix OK, S1/boot OK, stomp2 OK, srmix OK, exp works but only with toe switch/WAH on,
    editor opens but redraws constantly + knob map off, xslot -> overload lock-up (fw_spec.md "2026-12-20 (night)").
    Unit: core7b, flags none (saved), 2B sc0 tail = stomp lists + EXP1->EFX.3 + srmix on; 22C sc0 tail = X1 DLY (dormant).
@@ -107,7 +110,7 @@ to notes/history.md. Don't add history here.
    (3) `dev.py xtrace` with X1 DLY:1@AMP on 26A (12-22 case): running cost ~weight? then X1 EFX 3 @WAH+replace (WAH memory).
    Note: .bss in DTCM is active for ALL features (not behind a flag) -> one active change in that image (rule 4).
 2k. **xed5 [HW] OK** 12-27 (owner 'works'; flags +xed +stomp2 RAM). **xed6** = xed5 + F2 mode 2 tap+hold (fw_spec.md "F2 mode 2").
-   Regress: see history. NEXT owner: flash xed6; 26A sc1: STOMP+ page DOWN -> TAP+HOLD (or mg30ed stomp 100 L=EFX
+   Regress NOT run yet (stopped 12-27 by owner) -> first `dev.py regress xed6`, then owner: flash xed6; 26A sc1: STOMP+ page DOWN -> TAP+HOLD (or mg30ed stomp 100 L=EFX
    M=MOD,X1 C=S/R scene=0 down=tap+hold up=mom longD=CMP after a backup), test tap = EFX, hold = CMP while held.
 2j. **xed5** 12-27 `[EMULATED]`, **[HW] OK 12-27** (owner 'works'; flags +xed +stomp2 RAM), = xed4 (key race fix) + XT1/XT2 labels on page 9 (replaces the type name, owner option B),
    home row and block-page strip (block page: 2nd extra keeps its type label, slot limit; fw_spec.md "XT icons everywhere").

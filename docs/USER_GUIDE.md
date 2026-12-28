@@ -33,7 +33,7 @@ Rows, from top to bottom:
 
 ### STOMP+ page
 
-Footswitch behaviour for the stomp lists: momentary or latching per switch, the long-press time, and the blocks a long press toggles.
+Footswitch behaviour for the stomp lists: momentary or latching per switch, the long-press time, and the blocks a long press toggles. Development builds also offer **tap+hold** per switch (see "Stomp lists").
 
 ### EXP page
 
@@ -65,11 +65,12 @@ Hold the **big knob UP** on the main page to open the chain-move page.
 
 With the extra-effects feature on (development builds, flag `xed`), this page also shows the extras and the lanes:
 
-- Extras appear right after their block, labelled **XT1** / **XT2**. With more than 12 items the rows hold 7 icons.
+- Extras appear right after their block, labelled **XT1** / **XT2**, even when empty. With more than 12 items the rows
+  hold 7 icons.
 - **TURN** also stops on the extras.
 - **Tilt LEFT / RIGHT** on an extra moves it to the block before / after (on a block it moves the block, and its extras
-  follow it).
-- **Knob-2 click** on an extra right after WAH puts it in WAH's place (WAH is skipped); click again to put it back.
+  keep their place).
+- While XT1 uses WAH's memory, WAH's icon is grey (off).
 - **Knob-1 click** puts the selected block on lane B, or back on lane A. The first lane-B block switches ROUTING on, and
   removing the last one switches it off again. Pink bars mark lane-B blocks, pink lines mark SPLIT and MERGE, and the top
   line shows `A|B SPLIT … MERGE …`.
@@ -78,14 +79,20 @@ With the extra-effects feature on (development builds, flag `xed`), this page al
 
 ## Extra effects (XT1 / XT2): development builds
 
-Two extra effect slots, each one DLY, RVB, EFX or MOD model, run right after a block you choose. They need the flags
-`xslot` (sound) and `xed` (editing on the pedal), and are stored per scene with the preset.
+Two extra effect slots. **XT1** is a drive or modulation; it runs in WAH's memory, so it can sit after any block.
+**XT2** is a delay or reverb. They need the flags `xslot` (sound) and `xed` (editing on the pedal), and are stored per
+scene with the preset.
 
 - **Icons**: an extra shows as the icon of its type with the label **XT1** / **XT2**: in the main page's chain row, in
   the block page's bottom strip, and on the chain-move page.
-- **Edit on the pedal**: open the block page, select the block the extra follows, then tilt RIGHT once more. The extra's
-  page looks like the stock page of its type: TURN = model, knobs = parameters, knob-2 click = second page (models with
-  more than 4 parameters), PUSH = on/off. Tilt LEFT / RIGHT goes on to the neighbouring blocks.
+- **Always there**: XT1 and XT2 are always entries on the block page, even when empty ("XT1 EMPTY / TURN TO ADD").
+  Tilt RIGHT past WAH for XT1, past RVB for XT2.
+- **Adding a model**: TURN the big knob on an empty entry. XT1 offers drives, then modulations; XT2 offers delays, then
+  reverbs. Models that the pedal's free processing power cannot carry are skipped, so some numbers do not appear.
+- **Edit on the pedal**: the extra's page looks like the stock page of its type: TURN = model, knobs = parameters,
+  knob-2 click = second page (models with more than 4 parameters), PUSH = on/off. Tilt LEFT / RIGHT goes on to the
+  neighbouring blocks.
+- **Footswitches**: stomp lists can include XT1 (and XT2), like any block.
 - **From the computer**: `tools/mg30ed.py xslot <preset> <scene> X1=MOD:7@MOD --live` (see [CLI.md](CLI.md)).
 - **CPU**: an extra that would not fit in the pedal's processing budget is refused (it stays silent). A guard switches
   extras off if the pedal runs short anyway.
@@ -100,6 +107,9 @@ To use the stock main page with the status line instead, switch the themed page 
 ## Stomp lists
 
 The footswitches DOWN, UP and CTRL toggle the block sets you chose on the BUTTONS page. Each press switches the chosen blocks on or off.
+
+Development builds: DOWN or UP can be set to **tap+hold** on the STOMP+ page. A tap toggles the short list. Holding the
+switch turns the long list on while it is held, and off again on release. Status: [EMULATED] (tested in the emulator).
 
 ## EXP mapping
 

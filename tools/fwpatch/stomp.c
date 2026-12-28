@@ -33,13 +33,16 @@ static const u8 *lists(void) {
     if (feat_on(FEAT_STOMP2)) { const u8 *p = ext_payload_current(); if (has_lists(p)) return p; }
     return ext_payload_scene(0);
 }
+/* extras a list may switch: DLY/RVB (M6); xed7 (owner 12-28, flag xed): EFX/MOD too (XT1 in WAH memory; off bit = d[1] bit 6
+   is generic for all four types in xslot.c) */
+static int xtype_ok(const u8 *d) { return d[0] == 1 || d[0] == 2 || ((d[0] == 3 || d[0] == 4) && feat_on(FEAT_XED)); }
 static void toggle(u16 m) {
     u8 *lv = FW_LIVE_PTR;
     for (int id = 0; id <= 10; id++) if ((m >> id) & 1) lv[id] ^= 0x40;
     u8 *pl = (u8 *)ext_payload_current();               /* bits 12/13 = extra slot 1/2 (M6): byte +1 bit6 = off */
     for (int n = 0; n < 2 && pl; n++) {
         u8 *d = pl + (n ? PL_X2 : PL_X1);
-        if ((m >> (12 + n)) & 1 && (d[0] == 1 || d[0] == 2)) d[1] ^= 0x40;
+        if ((m >> (12 + n)) & 1 && xtype_ok(d)) d[1] ^= 0x40;
     }
     stomp.presses++;
 }
@@ -67,7 +70,7 @@ static void mom_on(int sw, u16 m) {          /* force ON, remember which were of
     u8 *pl = (u8 *)ext_payload_current();
     for (int n = 0; n < 2 && pl; n++) {
         u8 *d = pl + (n ? PL_X2 : PL_X1);
-        if ((m >> (12 + n)) & 1 && (d[0] == 1 || d[0] == 2)) { if (d[1] & 0x40) xo |= 1u << n; d[1] &= (u8)~0x40; }
+        if ((m >> (12 + n)) & 1 && xtype_ok(d)) { if (d[1] & 0x40) xo |= 1u << n; d[1] &= (u8)~0x40; }
     }
     f2.mom[sw] = m; f2.momx[sw] = (u16)(off | xo << 12); f2.key[sw] = cur_key(); stomp.presses++;
 }
@@ -79,7 +82,7 @@ static void mom_restore(int sw) {
     u8 *pl = (u8 *)ext_payload_current();
     for (int n = 0; n < 2 && pl; n++) {
         u8 *d = pl + (n ? PL_X2 : PL_X1);
-        if ((m >> (12 + n)) & 1 && (off >> (12 + n)) & 1 && (d[0] == 1 || d[0] == 2)) d[1] |= 0x40;
+        if ((m >> (12 + n)) & 1 && (off >> (12 + n)) & 1 && xtype_ok(d)) d[1] |= 0x40;
     }
 }
 static u32 pair_stomp2(u32 r) {

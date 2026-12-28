@@ -30,7 +30,7 @@ u32 xslot_spill_warn(void) __attribute__((weak));
 extern void stock_hk_render0(void);
 #define STOCK(f) ((u32)&f | 1u)
 
-static struct { u32 magic, hash, chash, feat; char line[48]; } ui;
+static struct { u32 magic, hash, chash, feat; char line[48]; u8 pop; } ui;   /* pop: xed7 stock sub-mode open */
 
 static char *put(char *p, const char *s) { while (*s) *p++ = *s++; return p; }
 static char *num(char *p, u32 v) { char t[10]; int n = 0; do t[n++] = (char)('0' + v % 10); while (v /= 10); while (n) *p++ = t[--n]; return p; }
@@ -142,6 +142,15 @@ void hk_render0(int buf, int n) {
         ui_edit_render(buf, n > 128 ? n : 128, (void (*)(int, int))STOCK(stock_hk_render0)); ui.hash = 0; return;
     }
     int home = ui_home_prepare && (f & FEAT_HOME);                      /* themed main page (ui_home.c) replaces the status line */
+    /* xed7 (owner 12-28): stock knob-click menu open (page-0 sub-mode G18[6] != 0, FUN_240c): its elements use our overlay
+       slots -> the stock page is drawn untouched while it is open; full repaint of both buffers when it opens and closes */
+    if ((*(u8 **)(0x20003688u + 0x18))[6]) {
+        if (!ui.pop) { ui.pop = 1; for (int k = 79; k < 128; k++) ELEM[6 * k] = 0xffff, ELEM[6 * k + 2] = 0xffff, ELEM[6 * k + 3] = 0xffff;
+                       for (int b = 0; b < 2; b++) for (int k = 0; k < 128; k++) PREV(b)[6 * k + 3] = 0xfffe; }
+        if (home) ui_home_prepare(buf);                                    /* only notes the sub-mode (no drawing) */
+        ((void (*)(int, int))STOCK(stock_hk_render0))(buf, n); return;
+    }
+    if (ui.pop) { ui.pop = 0; ui.hash = 0; ui.chash = 0; for (int b = 0; b < 2; b++) for (int k = 0; k < 128; k++) PREV(b)[6 * k + 3] = 0xfffe; }
     if (home) ui.line[0] = 0; else ui_status_line();
     u32 h = hash(ui.line) ^ (ui.line[0] ? 1u : 0u);
     for (int k = OV_FIRST; k < 128; k++) ELEM[6 * k] = 0xffff, ELEM[6 * k + 2] = 0xffff, ELEM[6 * k + 3] = 0xffff;

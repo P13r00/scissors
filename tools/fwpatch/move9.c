@@ -30,6 +30,7 @@ extern struct { u32 n[8]; u8 sel, anc, land; } xed __attribute__((weak));   /* x
 int xp9_enc(void) __attribute__((weak, long_call));
 int xp9_draw(void) __attribute__((weak, long_call));
 void xp9_keys(void) __attribute__((weak, long_call));
+void xp9_post(void) __attribute__((weak, long_call));
 void xed_keys(int) __attribute__((weak, long_call));
 /* 12-27 (race fix): page 1's and page 9's KEY pointers (0x27620 / 0x276a0) alias the stub as well; the main-loop key
    dispatcher FUN_eb8 calls them with blx at 0xee8 (LR 0xeeb). Our key handling runs there, next to the stock handler. */
@@ -55,7 +56,13 @@ u32 hk_encx(u32 a, u32 b, u32 c, u32 d) {
     u32 ra = (u32)__builtin_return_address(0) & ~1u;
     rt_init();
     if (ra == 0xeeau) {                                        /* page-1 / page-9 keys (main loop) */
-        if (PAGE == 9) { if (xp9_keys && xip_gate(FEAT_XED, 2)) xp9_keys(); return STOCK_KEY9(a, b, c, d); }
+        if (PAGE == 9) {                                       /* xed7: xp9_post after the stock move (extras keep their place) */
+            int g9 = xp9_keys && xip_gate(FEAT_XED, 2);
+            if (g9) xp9_keys();
+            u32 r9 = STOCK_KEY9(a, b, c, d);
+            if (g9 && xp9_post && xip_gate(FEAT_XED, 2)) xp9_post();
+            return r9;
+        }
         int g = xed_keys && xip_gate(FEAT_XED, 2);
         if (g) xed_keys(0);
         u32 r = STOCK_KEY1(a, b, c, d);

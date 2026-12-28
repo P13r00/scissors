@@ -34,7 +34,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 T = os.path.join(ROOT, 'tools')
 PY = os.path.join(ROOT, '.venv/bin/python')
 BK = os.path.join(ROOT, 'backups/presets')
-REF = os.path.join(BK, '20261227_pre_xcost1.mg30patch')   # 12-27: state before xcost1 (owner edits + IRs since 12-22)
+REF = os.path.join(BK, '20261228_post_fix26a.mg30patch')   # 12-28: after the 26A scene-1 param restore (owner edits + IRs + flag save)
 VM = os.path.join(ROOT, 'vm/windows-11')
 MON = os.path.join(VM, 'windows-11-monitor.socket')
 SCR = os.path.join(ROOT, 'work/dev')
@@ -120,7 +120,8 @@ def regress(build):
     if 'xslot' in feats:
         run(PY, os.path.join(T, 'fw_xslot_tests.py'), build); run(PY, os.path.join(T, 'fw_xwah_tests.py'), build); run(PY, os.path.join(T, 'fw_xslot_click.py'), build); run(PY, os.path.join(T, 'fw_spill_tests.py'), build)
     if 'ui' in feats or 'edit' in feats: run(PY, os.path.join(T, 'fw_ui_tests.py'), build); run(PY, os.path.join(T, 'fw_feat_tests.py'), build)
-    if 'ui' in feats: run(PY, os.path.join(T, 'fw_homescene_tests.py'), build)   # 12-27: home page follows the scene (G18[0x36])
+    if 'ui' in feats: run(PY, os.path.join(T, 'fw_homescene_tests.py'), build)
+    if 'ui' in feats: run(PY, os.path.join(T, 'fw_homemenu_tests.py'), build)   # 12-28 xed7: stock knob-click menus over home   # 12-27: home page follows the scene (G18[0x36])
     if 'cpum' in feats: run(PY, os.path.join(T, 'fw_cpum_tests.py'), build)
     if 'ext' in feats and 'itcm_boot' in open(os.path.join(ROOT, 'work/fw_patched', build, 'blob.map')).read():
         run(PY, os.path.join(T, 'fw_warmboot_tests.py'), build, 'fixed')   # blob RAM re-zeroed every boot
@@ -141,6 +142,8 @@ def regress(build):
     if 'hk_encx' in syms: run(PY, os.path.join(T, 'fw_move9_tests.py'), build)
     if 'xed_enc' in syms: run(PY, os.path.join(T, 'fw_xed_tests.py'), build)        # 12-27 FEAT_XED: X1 on the block page
     if 'xp9_draw' in syms: run(PY, os.path.join(T, 'fw_p9_tests.py'), build)        # 12-27 page 9: extras XT1/XT2 + lanes
+    if 'xed_enc' in syms and 'xslot' in feats: run(PY, os.path.join(T, 'fw_xpos_tests.py'), build)   # 12-28 xed7: XT1 WAH memory at any anchor
+    if 'xt_step' in syms: run(PY, os.path.join(T, 'fw_xed7_tests.py'), build)   # 12-28 xed7: XT entries always present, filtered model list
     if 'g_paint' in syms: run(PY, os.path.join(T, 'mg30ed_guard_tests.py'))   # 12-20 lock-up: no XIP fetch from IRQ paths / during flash writes
     print('regress %s: ALL suites passed' % build)
     binf = glob.glob(os.path.join(ROOT, 'work/fw_patched', build, 'MG-30_EN_GEN2_V1.0.5_*.bin'))[0]   # stamp: flash-prep may skip a re-run for this exact image

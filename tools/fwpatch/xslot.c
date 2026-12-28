@@ -234,13 +234,22 @@ static s8 x3src = -1;                /* logical slot (0 X1, 1 X2) placed in WAH'
 #define WAH_MEM_SLOTS 1              /* owner 2026-12-27: one at a time -> only X1 may use WAH's memory until it is proven on HW;
                                         2 = X1 or X2 (the code handles both; tests needed first) */
 #endif
+/* xed7 (owner 2026-12-28, flag xed): XT1 = "the WAH-memory slot". X1 EFX/MOD with an allow-listed model ALWAYS runs in
+   WAH's windows, at any anchor (independent position; WAH is skipped and its weight freed wherever XT1 sits). X1 EFX/MOD
+   outside the allow-list is refused (own memory = the uncached overload case, xed3 [HW]). Flag off: step-2 rule (anchor
+   WAH + REPLACE only). */
+static int xed7_on(void) { return feat_on(FEAT_XED); }
 static const u8 *x3_desc(const u8 *pl, s8 *src) {
     *src = -1;
+    int anyp = pl && xed7_on();
     for (int k = 0; pl && k < WAH_MEM_SLOTS; k++) {
         const u8 *d = pl + (k ? PL_X2 : PL_X1);
-        if (d[2] == 0 && (d[3] & XF_REPLACE) && x3_allowed(d)) { *src = (s8)k; return d; }
+        if (((anyp && d[2] <= 11) || (d[2] == 0 && (d[3] & XF_REPLACE))) && x3_allowed(d)) { *src = (s8)k; return d; }
     }
     return 0;
+}
+static int x1_own_refused(const u8 *d, int n) {      /* xed7: X1 EFX/MOD that cannot use WAH's memory is never run */
+    return n == 0 && d && (d[0] == 3 || d[0] == 4) && xed7_on();
 }
 static u32 logical(u32 b) {          /* physical slot bits -> X1/X2 bits */
     u32 r = b & 3u;
@@ -293,12 +302,13 @@ u32 xslot_prepare(void) {
         } else if (n < 2) spill_prepare(n, live, d, 0);
         int t = d ? (int)d[0] - 1 : -1;
         if (t < 0 || t >= XS_NTYPES || d[2] > 11 || xs_data_ok != 1 || (t >= 2 && !(d[1] & 0x3f))) { xs.typ[n] = 0; continue; }   /* EFX/MOD model 0 = bypass (stock reloads 1) */
+        if (!is_sp && x1_own_refused(d, n)) { xs.over |= 1u; continue; }   /* xed7 */
         if (!is_sp && gd.shed >= 3 - (n == 2 ? x3src : n)) { xs.over |= 1u << n; if (n == 2) xs.typ[2] = 0; continue; }   /* S2: shed (level 2 = X2, 3 = X1; logical) */
         if (xs.lstop >> n & 1) { if (!is_sp) xs.over |= 1u << n; if (n == 2) xs.typ[2] = 0; continue; }   /* core7c: load stalled -> refused */
         u32 wx = W_XS_OVH;                                      /* over budget -> stays bypassed (newest = X2 first) */
         if (!is_sp) wx += WX(t, d[1]);
         else if (sp.tail[n] >= 0) wx += WX(t, sp.held[n]);   /* F3: only the running tail costs extra */
-        u32 rw = is_sp || wah_free ? 0 : rep_wah(d, live);      /* #2: replacing WAH frees its weight (counted in chain_load) once */
+        u32 rw = is_sp || wah_free ? 0 : n == 2 ? w_model(0, live[0]) : rep_wah(d, live);   /* #2: replacing WAH frees its weight once; WAH memory = WAH skipped (xed7: any anchor) */
         if (load + wx - rw > xslot_budget()) {                  /* spill: back to stock, own warning bit (F4) */
             if (is_sp) { spill_reset(n); xs.sref |= 1u << n; } else xs.over |= 1u << n;
             if (n == 2) xs.typ[2] = 0;
@@ -381,13 +391,19 @@ u32 xslot_eval(const u8 *live, const u8 *pl, u32 *over) {
         if (!d) continue;
         int t = (int)d[0] - 1;
         if (t < 0 || t >= XS_NTYPES || d[2] > 11) continue;
-        u32 wx = WX(t, d[1]) + W_XS_OVH, rw = wah_free ? 0 : rep_wah(d, live);
+        if (x1_own_refused(d, n)) { o |= 1u; continue; }   /* xed7 */
+        u32 wx = WX(t, d[1]) + W_XS_OVH, rw = wah_free ? 0 : n == 2 ? w_model(0, live[0]) : rep_wah(d, live);
         if (load + wx - rw > xslot_budget()) o |= 1u << (n == 2 ? src : n); else { load += wx - rw; if (rw) wah_free = 1; }
     }
     if (over) *over = o;
     return load;
 }
 int xslot_model_count(int t) { return t >= 0 && t < XS_NTYPES ? (int)XO[t].n : 0; }
+/* xed7 editors (xt7.c): code = descriptor type 1..4. Cost of that model as an extra (incl. overhead) and whether it may
+   run in WAH's memory (XT1 rule); the WAH weight comes off when XT1 holds a WAH-memory model (as in prepare). */
+u32 xslot_cost(int code, int m) { return code >= 1 && code <= 4 ? WX(code - 1, m) + W_XS_OVH : 0; }
+int xslot_wahmem_ok(int code, int m) { u8 d[2] = { (u8)code, (u8)m }; return x3_allowed(d); }
+u32 xslot_wah_w(void) { return w_model(0, FW_LIVE_PTR[0]); }
 
 /* F4: bit k = a spill tail of type k (0 DLY, 1 RVB) would not fit now; bit k+2 = the last one was refused (latched until
    a tail of that type is admitted again) */

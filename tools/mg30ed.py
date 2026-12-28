@@ -46,10 +46,11 @@ def unnib(b): return bytes(b[2 * i] << 4 | b[2 * i + 1] for i in range(len(b) //
 def m5a(mode, sub, body=b''): return SX.msg(0x5A, mode, bytes([sub]) + bytes(body))
 
 
+LIST_IDS = dict(IDS, X1=12, X2=13, XT1=12, XT2=13)   # stomp lists: bits 12/13 = extra slots XT1/XT2 (stomp.c)
 def ids(s):
     m = 0
     for x in filter(None, s.split(',')):
-        m |= 1 << IDS[x.upper()]
+        m |= 1 << LIST_IDS[x.upper()]
     return m
 
 
@@ -62,7 +63,7 @@ def level_idx(db):
 def route_bytes(args):
     kv = dict(a.split('=', 1) for a in args if '=' in a)
     if 'off' in args: return bytes([0, 0, 0, 0])
-    mask = ids(kv.get('B', ''))
+    mask = sum(1 << IDS[b.upper()] for b in filter(None, kv.get('B', '').split(',')))   # blocks only (no XT bits)
     sp = IDS[kv['split'].upper()] if 'split' in kv else 0xF
     mp = IDS[kv['merge'].upper()] if 'merge' in kv else 0xF
     la, lb = level_idx(kv.get('levelA', 0)), level_idx(kv.get('levelB', 0))

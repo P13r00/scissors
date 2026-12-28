@@ -7,11 +7,16 @@
 - **Not in the release image.** Extra effects (XT1/XT2) are in development builds only (built from source); spillover
   across different models is not included. See [CHANGELOG.md](CHANGELOG.md).
 - **Extra effects (development builds).**
-  - An **EFX** extra after a block other than WAH costs much more CPU than the pedal's budget table assumes. Once it
-    froze the pedal at a scene change (fixed by a power cycle). Use MOD, DLY or RVB extras, or EFX in WAH's place,
-    until this is fixed.
-  - Block page strip: only the first extra in the strip gets the XT label (the page has room for one); a second one
-    shows its normal type label there. The main page and the chain-move page label both.
+  - XT1 runs in WAH's memory: with the `xed` flag on, only the drive and modulation models on its list are accepted.
+    An EFX or MOD model off that list is refused.
+  - While a stock knob-click menu is open, the chain row is the stock one (no XT icons) until it closes.
+  - WAH's own block page stays editable, but it has no effect while XT1 holds WAH's memory.
+  - The `xslot` budget estimate in `mg30ed.py` does not know the XT1 rule. An XT1 away from WAH frees WAH's CPU on the
+    unit, which the estimate does not count, so the tool can refuse an XT1 that would fit.
+  - One-off report: an XT2 on one scene went silent once after it was turned on. It did not happen on a second try and
+    has not been reproduced. Report it with the steps if you see it.
+  - Block page strip: the XT label shows when the page has room for it; otherwise only the icon shows. The main page and
+    the chain-move page label them.
   - The extra's page on the block page is titled with its type (e.g. MOD), not XT1.
 - **Boot picture area.** The unit stores the boot picture in a flash area that the official update file also writes
   data into (it is why every firmware update erases the picture). Nothing in the firmware is known to read that data,

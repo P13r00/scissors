@@ -25,11 +25,15 @@
    marks before the split position / after the merge position (router.c: B taps the signal entering sp, merges after mp),
    header "A|B SPLIT x MERGE y". Extra icons carry the label "XT1"/"XT2" in place of the type name (owner 12-27,
    mockup work/p9/ui/xt_mock_p9_label.png; was a tag above the icon).
+   xed7 (owner 12-28, xt7.c): XT1 and XT2 are ALWAYS listed (empty = dim icon of XT1 EFX / XT2 DLY + label); WAH's icon
+   shows OFF while XT1 holds a WAH-memory drive/mod; knob-2 click (replace) removed (legacy replace payloads still shown in
+   WAH's place); a stock block move re-anchors the extras on it (xp9_post: they keep their place in the chain).
    XIP (flash gap), entered from move9.c hk_encx through xip_gate(FEAT_XED, 2). Encoder part runs in the audio IRQ. */
 #include "fw.h"
 #include "ext.h"
 #include "feat.h"
 #include "ui_gfx.h"
+#include "xt7.h"
 
 #define G18         (*(u8 **)(0x20003688u + 0x18))
 #define ELEM        ((volatile u16 *)0x20013488u)
@@ -46,7 +50,6 @@
 #define K_LANE 13       /* knob-1 click */
 #define EV_SPLIT 1      /* knob 1 turn */
 #define EV_MERGE 3      /* knob 2 turn */
-#define XF_REPLACE 0x01u
 #define FW_TEXT     FWFN(0x1087a, void, (u32, u32, int, const char *, u32))
 #define FW_10E12    FWFN(0x10e12, void, (void))
 #define FW_28C9C    FWFN(0x28c9c, void, (u32))
@@ -64,13 +67,11 @@
 u32 xslot_eval(const u8 *, const u8 *, u32 *) __attribute__((weak));
 u32 xslot_prepare(void) __attribute__((weak));
 
-struct { u32 n_draw, n_nav, n_move, n_repl, n_lane, n_split, n_merge, n_refused, hash; u8 sel, dirty; } p9;   /* sel n+1 = extra n (not in WAH's place) */
+struct { u32 n_draw, n_nav, n_move, n_repl, n_lane, n_split, n_merge, n_refused, hash; u8 sel, dirty, mv, msel; u8 old[12]; } p9;   /* sel n+1 = extra n (not in WAH's place) */
 
-static const u8 *xd(int n) { const u8 *pl = ext_payload_current(); return pl ? pl + (n ? PL_X2 : PL_X1) : 0; }
-static int xok(const u8 *x) { return xslot_prepare && feat_on(FEAT_XSLOT) && x && x[0] >= 1 && x[0] <= 4 && x[2] <= 11; }
-static int repl(const u8 *x) { return x[2] == 0 && (x[3] & XF_REPLACE); }
-static int repl_n(void) { for (int n = 0; n < 2; n++) { const u8 *x = xd(n); if (xok(x) && repl(x)) return n; } return -1; }
-static u8 *xe(int n) { return ext_payload_edit(G18[0x36] & 3) + (n ? PL_X2 : PL_X1); }
+/* xed7 (12-28): both entries always present (xt7.c); legacy @WAH+replace payloads still shown in WAH's place */
+static int repl_n(void) { for (int n = 0; n < 2; n++) if (xt_on() && xt_legacy_repl(n)) return n; return -1; }
+static u8 *xe(int n) { return xt_ed(n); }
 static int bpos(int id) { for (int p = 0; p < 12; p++) if (ORDER9[p] == id) return p; return -1; }
 
 /* items: 0..11 block id, 12+n extra n after its anchor, 16+n extra n in WAH's place */
@@ -80,7 +81,7 @@ static void rows(struct p9row *R) {
     for (int p = 0; p < 12; p++) {
         int id = ORDER9[p]; if (id > 11) continue;
         R->item[k] = (u8)(id == 0 && rn >= 0 ? 16 + rn : id); R->pos[k++] = (u8)p;
-        for (int n = 0; n < 2; n++) { const u8 *x = xd(n); if (xok(x) && x[2] == id && !repl(x)) { R->item[k] = (u8)(12 + n); R->pos[k++] = (u8)p; } }
+        for (int n = 0; n < 2; n++) if (xt_on() && xt_anchor(n) == id && !xt_legacy_repl(n)) { R->item[k] = (u8)(12 + n); R->pos[k++] = (u8)p; }
     }
     R->n = (u8)k;
 }
@@ -94,9 +95,8 @@ static int cur_item(const struct p9row *R) {
 }
 static void validate(void) {          /* the selected extra vanished / moved elsewhere -> back to the block */
     if (!p9.sel) return;
-    const u8 *x = xd(p9.sel - 1);
-    if (!xok(x) || repl(x)) { p9.sel = 0; return; }
-    G18[0x18] = x[2];
+    if (!xt_on() || xt_legacy_repl(p9.sel - 1)) { p9.sel = 0; return; }
+    G18[0x18] = (u8)xt_anchor(p9.sel - 1);
 }
 static int ok_budget(int n, const u8 *old) {
     if (!xslot_eval) return 1;
@@ -117,30 +117,17 @@ void xp9_keys(void) {
         int n = p9.sel - 1, d = KEY_ARM(K_RIGHT) ? 1 : -1;
         KEY_ARM(K_LEFT) = 0; KEY_ARM(K_RIGHT) = 0;
         u8 *x = xe(n), old[24]; memcpy(old, x, 24);
-        int p = bpos(x[2]), q = p + d;
+        int p = bpos(xt_anchor(n)), q = p + d;
         if (p >= 0 && q >= 0 && q < 12 && ORDER9[q] <= 11) {
-            x[2] = ORDER9[q]; x[3] &= (u8)~XF_REPLACE;
+            xt_set_anchor(n, ORDER9[q]);
             if (ok_budget(n, old)) { G18[0x18] = x[2]; p9.n_move++; }
             ch = 1;
         }
+    } else if (!p9.sel && (KEY_ARM(K_LEFT) || KEY_ARM(K_RIGHT)) && xt_on()) {   /* stock block move follows: snapshot */
+        for (int i = 0; i < 12; i++) p9.old[i] = ORDER9[i];
+        p9.mv = 1; p9.msel = G18[0x18];
     }
-    if (KEY_ARM(K_REPL)) {                                     /* replace WAH toggle */
-        KEY_ARM(K_REPL) = 0;
-        int rn = repl_n();
-        if (p9.sel) {
-            int n = p9.sel - 1; u8 *x = xe(n), old[24]; memcpy(old, x, 24);
-            if (x[2] == 0 && rn < 0) {
-                x[3] |= XF_REPLACE;
-                if (ok_budget(n, old)) { p9.sel = 0; G18[0x18] = 0; p9.n_repl++; }
-                ch = 1;
-            }
-        } else if (G18[0x18] == 0 && rn >= 0) {
-            u8 *x = xe(rn), old[24]; memcpy(old, x, 24);
-            x[3] &= (u8)~XF_REPLACE;
-            if (ok_budget(rn, old)) { p9.sel = (u8)(rn + 1); p9.n_repl++; }
-            ch = 1;
-        }
-    }
+    /* xed7: knob-2 click (replace WAH) removed: XT1 holds WAH's memory whenever it has a drive/mod, at any position */
     if (KEY_ARM(K_LANE)) {                                     /* lane B toggle of the selected block / the extra's anchor */
         KEY_ARM(K_LANE) = 0;
         int id = G18[0x18];
@@ -155,6 +142,17 @@ void xp9_keys(void) {
     if (ch) REDRAW = 1;
 }
 
+/* main loop, right after the stock page-9 key handler: a stock block move happened -> extras keep their place (xed7) */
+void xp9_post(void) {
+    if (!p9.mv) return;
+    p9.mv = 0;
+    int ch = 0; for (int i = 0; i < 12; i++) if (p9.old[i] != ORDER9[i]) ch = 1;
+    if (!ch || !xt_on()) return;
+    u8 nw[12]; for (int i = 0; i < 12; i++) nw[i] = ORDER9[i];
+    xt_reanchor(p9.old, nw, p9.msel);
+    REDRAW = 1;
+}
+
 /* ---- encoders (audio IRQ, page 9). Returns 1 when the big-knob turn was consumed here. ---- */
 int xp9_enc(void) {
     if (!feat_on(FEAT_XED)) { p9.sel = 0; return 0; }
@@ -166,7 +164,7 @@ int xp9_enc(void) {
         int k = cur_item(&R), q = k + (ev == 2 ? 1 : -1);
         if (k >= 0 && q >= 0 && q < R.n) {
             int it = R.item[q];
-            if (it >= 12 && it < 16) { p9.sel = (u8)(it - 11); G18[0x18] = xd(it - 12)[2]; }
+            if (it >= 12 && it < 16) { p9.sel = (u8)(it - 11); G18[0x18] = (u8)xt_anchor(it - 12); }
             else { p9.sel = 0; G18[0x18] = (u8)(it >= 16 ? 0 : it); }
             p9.n_nav++; ch = 1;
         }
@@ -218,10 +216,10 @@ int xp9_draw(void) {
         int it = R.item[k], x = px(k, per, pitch, x0), y = py(k, per);
         if (it < 12 || it >= 16) {
             volatile u16 *e = ELEM + 6 * S_ICON(R.pos[k]); e[0] = (u16)x; e[1] = (u16)y;
-            if (it >= 16) { const u8 *x1 = xd(it - 16); e[3] = ICONS[0x5a + 2 * XT_BLK[x1[0]] + !(x1[1] & 0x40)]; }
+            if (it >= 16) e[3] = ICONS[0x5a + 2 * XT_BLK[xt_type(it - 16)] + xt_lit(it - 16)];
+            else if (it == 0 && xt_wahmem()) e[3] = ICONS[0x5a + 0];          /* xed7: WAH off while XT1 holds its memory */
         } else {
-            const u8 *xx = xd(it - 12);
-            el(S_XT + it - 12, x, y, 0, ICONS[0x5a + 2 * XT_BLK[xx[0]] + !(xx[1] & 0x40)], 0xffff, 0xffff);
+            el(S_XT + it - 12, x, y, 0, ICONS[0x5a + 2 * XT_BLK[xt_type(it - 12)] + xt_lit(it - 12)], 0xffff, 0xffff);
         }
         if (it >= 12) g_xt_label(S_TAG + 4 * (it & 3), S_TAG + 4 * (it & 3) + 1, x, y + 108, 105, 34, it & 3, 0x22a, y + 114);   /* owner 12-27: label 'XT1' replaces the type name */
     }

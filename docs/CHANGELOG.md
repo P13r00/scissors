@@ -1,6 +1,25 @@
 # Changelog
 
-## Unreleased: development firmware (build `xed5`, built from source, not in a release image yet)
+## Unreleased: development firmware (build `xed7`, built from source, not in a release image yet)
+
+Flashed and tested on a pedal (2026-12-28, CRC 44A6DCE9). Everything below stays off until switched on (flags `xslot`
+and `xed`; the knob-click menus come with the themed main page).
+
+- **Extra effects XT1 / XT2 (xed7).** XT1 is a drive or modulation that runs in WAH's memory, so it can sit after any
+  block of the chain. XT2 is a delay or reverb with its own memory. [HW]
+- **Empty extras are always shown.** XT1 and XT2 appear on the block page and on the chain-move page even when empty
+  ("XT1 EMPTY / TURN TO ADD"). TURN on an entry scrolls through the models that fit: XT1 drives, then modulations; XT2
+  delays, then reverbs. Models the pedal's free CPU cannot carry are skipped. [HW]
+- **Extras keep their place** when other blocks are moved along the chain. [HW]
+- **Footswitch lists switch the drive / mod extras** like any block. [HW]
+- **Knob-click menus on the main page.** Clicking knob 1, 2 or 3 on the themed main page shows the stock small menu
+  again (knob 2 = BPM); the themed page comes back by itself. [HW]
+- **Tap+hold footswitch mode (xed6).** DOWN or UP can be set to tap+hold on the STOMP+ page: a tap toggles the short
+  list, a hold switches the long list on while held. [EMULATED]
+
+Known limits: see [KNOWN_ISSUES.md](KNOWN_ISSUES.md) ("Extra effects").
+
+### Development build `xed5` (superseded by xed7)
 
 Tested on a pedal (2026-12-27). Everything below stays off until switched on (flags `xslot` and `xed`).
 

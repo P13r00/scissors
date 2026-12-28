@@ -20,4 +20,7 @@ u32 xslot_budget(void);
 u32 xslot_active(void);
 u32 xslot_eval(const u8 *live, const u8 *pl, u32 *over);
 int xslot_model_count(int t);   /* t: 0 DLY, 1 RVB */
+u32 xslot_cost(int code, int m);   /* xed7: extra cost incl. overhead */
+int xslot_wahmem_ok(int code, int m);   /* xed7: EFX/MOD model fits WAH's memory */
+u32 xslot_wah_w(void);   /* xed7: current WAH model's weight */
 #endif

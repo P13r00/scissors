@@ -63,7 +63,7 @@ Sets the footswitch lists for a preset: which blocks DOWN, UP and CTRL toggle. T
 - `L=`, `M=`, `C=`: the block lists for DOWN, UP and CTRL.
 - `ctrl=stock|toggle|scene`: the CTRL mode.
 - `scene=0..2`: which scene the lists belong to. Lists are per scene.
-- `down=toggle|mom` and `up=toggle|mom`: `toggle` latches each press. `mom` is momentary, on only while the switch is held. The default is `toggle`.
+- `down=toggle|mom|tap+hold` and `up=toggle|mom|tap+hold`: `toggle` latches each press. `mom` is momentary, on only while the switch is held. `tap+hold` (development builds, [EMULATED]): a tap toggles the short list (`L=`, `M=`), a hold switches the long list (`longD=`, `longU=`) on while held. The default is `toggle`.
 - `longD=` and `longU=`: the blocks that a long press of DOWN or UP toggles, for example `longD=DLY,RVB`.
 - `longt=600`: the long-press time in milliseconds. The tool accepts 10 to 2550 ms in steps of 10.
 
@@ -114,8 +114,11 @@ the `xslot` feature (see the [changelog](CHANGELOG.md)).
     python3 tools/mg30ed.py xslot 100 0 X1=off --live
 
 - `X1=TYPE:model@BLOCK`: TYPE is DLY, RVB, EFX or MOD; the model is a number or a name; the extra runs right after BLOCK.
+  X1 is the drive / mod slot: an EFX or MOD model from its list runs in WAH's memory after any BLOCK (with flag `xed`).
+  X2 is the delay / reverb slot.
 - `@WAH+replace`: the extra takes WAH's place (WAH is skipped).
-- The tool checks the CPU budget first and refuses an extra that does not fit.
+- The tool checks the CPU budget first and refuses an extra that does not fit. Its estimate does not count the freed CPU
+  of WAH when X1 runs away from WAH, so it can refuse an X1 that would fit on the unit.
 - The change is committed to the preset; `--ram` writes it to the unit's memory only (gone after a preset change).
 
 ### feat

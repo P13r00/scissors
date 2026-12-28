@@ -91,5 +91,19 @@ static inline void g_xt_label(int sr, int sg, int x, int y, int w, int h, int n,
         cx += (int)*(const volatile u32 *)(0x801b0000u + (u32)id * 12u + 4u) + 1;
     }
 }
+/* xed7: same label with the three glyphs in arbitrary slots sg[0..2] (block-page strip: free slots found per draw) */
+static inline void g_xt_label3(int sr, const int *sg, int x, int y, int w, int h, int n, int base, int ty) {
+    volatile u16 *E = (volatile u16 *)0x20013488u, *e = E + 6 * sr;
+    e[0] = (u16)x; e[1] = (u16)y; e[2] = 3; e[3] = 0; e[4] = (u16)h; e[5] = (u16)w;
+    const char t[3] = { 'X', 'T', (char)('1' + n) };
+    int tw = -1;
+    for (int i = 0; i < 3; i++) tw += (int)*(const volatile u32 *)(0x801b0000u + (u32)(t[i] + base) * 12u + 4u) + 1;
+    int cx = x + (w - tw) / 2;
+    for (int i = 0; i < 3; i++) {
+        e = E + 6 * sg[i]; u16 id = (u16)(t[i] + base);
+        e[0] = (u16)cx; e[1] = (u16)ty; e[2] = 4; e[3] = id; e[4] = 0xffff; e[5] = 0xffff;
+        cx += (int)*(const volatile u32 *)(0x801b0000u + (u32)id * 12u + 4u) + 1;
+    }
+}
 #define XT_ROW_ICON(t, on) ((u16)((t) == 1 ? 848 : (t) == 2 ? 866 : (t) == 3 ? 850 : 860) + ((on) ? 1 : 0))   /* small row icons [STATIC 0x28e70] */
 #endif

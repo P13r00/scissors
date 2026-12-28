@@ -39,7 +39,7 @@ FEATURES = {
     # feature's hk_encx stub (move9.c dispatches by page / return address). Needs 'edit' + 'xslot'.
     # 12-27 + page 9 (chain move) with extras XT1/XT2 + lanes (xp9.c): page 9's draw pointer (0x276a8, stock FUN_28cbe) too.
     # 12-27 race fix: page 1 / page 9 KEY pointers (0x27620 FUN_148c, 0x276a0 FUN_12ec) too (main-loop key handling).
-    'xed': dict(src=['xed.c', 'xp9.c', 'ext.c', 'move9.c'], hooks=[], raw=[], alias_to={'hk_encx': [0x27624, 0x27628, 0x276a8, 0x27620, 0x276a0]}, xip=['xed.c', 'xp9.c']),
+    'xed': dict(src=['xed.c', 'xp9.c', 'xt7.c', 'ext.c', 'move9.c'], hooks=[], raw=[], alias_to={'hk_encx': [0x27624, 0x27628, 0x276a8, 0x27620, 0x276a0]}, xip=['xed.c', 'xp9.c', 'xt7.c']),
     # P-par: stock parallel joins for non-adjacent MOD/DLY/RVB members (DLY||EFX, RVB||AMP with byte 93 bits 0/1).
     # FUN_114c (control-side member list) clears byte 93 bit0/bit1 unless members are adjacent [STATIC][HW 2026-12-17];
     # the audio builder FUN_146ee handles non-adjacent members already [EMULATED E1/E2]. Patch = NOP the two clearing stores.

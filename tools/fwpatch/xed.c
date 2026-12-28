@@ -24,12 +24,16 @@
      Knob-2 click (key 4) = param page 2 when the model has > 4 params (stock decides from the selected block).
    Selection on an extra: xe.sel = 1/2, anchor xe.anc (block id). Any other selection change (footswitches, page left)
    -> back to the stock block.
+   xed7 (owner 12-28, xt7.c): XT1 (after WAH by default) and XT2 (after RVB) are ALWAYS entries, also when empty (empty page =
+   'XTn EMPTY / TURN TO ADD'); big-knob turn = filtered list NONE -> XT1: EFX, MOD that fit WAH's memory | XT2: DLY, RVB,
+   only models that fit the free CPU; XT2's strip icon + label use 5 slots of 32..59 the page left free (none -> no label).
    Code in XIP (flash gap; ITCM blob full): entered from move9.c hk_encx through xip_gate(FEAT_XED, 2) (flash-write guard). */
 #include "fw.h"
 #include "ext.h"
 #include "xslot.h"
 #include "feat.h"
 #include "ui_gfx.h"
+#include "xt7.h"
 
 #define G18         (*(u8 **)(0x20003688u + 0x18))
 #define ELEM        ((u8 *)0x20013488u)
@@ -45,7 +49,6 @@
 #define K_RIGHT 6
 #define K_LEFT 9
 #define K_PG1  4                                        /* knob-2 click [HW ui_map] */
-#define XF_REPLACE  0x01u
 #define FW_91EC     FWFN(0x91ec, int, (int, u8 *, u32, u32))
 #define FW_DEFCOPY  FWFN(0x629a, void, (int, int, u8 *, int))
 #define FW_3FFC     FWFN(0x3ffc, int, (int, int))
@@ -53,6 +56,7 @@
 #define FW_20A92    FWFN(0x20a92, void, (u32, const u8 *, u32))
 #define FW_21300    FWFN(0x21300, void, (void))
 #define FW_214F4    FWFN(0x214f4, void, (u32))
+#define FW_TEXT     FWFN(0x1087a, void, (u32, u32, int, const char *, u32))
 #define FW_2133C    FWFN(0x2133c, void, (u32))
 #define PREV16(b)   ((volatile u16 *)(0x20013a88u + (b) * 0x600u))
 #define STOCK_ENC1  FWFN(0x8d68, u32, (u32, u32, u32, u32))
@@ -64,14 +68,13 @@ int xslot_model_count(int) __attribute__((weak));
 static const u8 BID[5] = { 0, 7, 8, 2, 6 };
 static const u16 DOFF[5] = { 0, 0x3ba0, 0x3f00, 0x1800, 0x2580 };
 
-struct { u32 n_draw, n_enc, n_model, n_par, n_refused, n_page, n_nav, n_onoff; u8 sel, anc, land, land_n, cur, dirty; u32 rhash; } xed;   /* sel 0 = stock block; sel/land reset by move9.c (ITCM) when page 1 is left */
+struct { u32 n_draw, n_enc, n_model, n_par, n_refused, n_page, n_nav, n_onoff; u8 sel, anc, land, land_n, cur, dirty; u32 rhash; s8 pend; u8 pend_n; } xed;   /* pend: xed7 big-knob steps for the main loop */   /* sel 0 = stock block; sel/land reset by move9.c (ITCM) when page 1 is left */
 
-static const u8 *xd(int n) { const u8 *pl = ext_payload_current(); return pl ? pl + (n ? PL_X2 : PL_X1) : 0; }
-static int xok(const u8 *x) { return x && x[0] >= 1 && x[0] <= 4 && x[2] <= 11; }
-static int repl(const u8 *x) { return x[2] == 0 && (x[3] & XF_REPLACE); }
+static const u8 *xd(int n) { return xt_cur(n); }
+/* xed7 (12-28): both entries always present (xt7.c); legacy @WAH+replace payloads still shown in WAH's own entry */
 /* extras with an entry after block b, in order (bit 0 = X1, bit 1 = X2) */
-static u32 after(int b) { u32 m = 0; for (int n = 0; n < 2; n++) { const u8 *x = xd(n); if (xok(x) && x[2] == b && !repl(x)) m |= 1u << n; } return m; }
-static int on(void) { return feat_on(FEAT_XED | FEAT_XSLOT); }
+static u32 after(int b) { u32 m = 0; for (int n = 0; n < 2; n++) if (xt_anchor(n) == b && !xt_legacy_repl(n)) m |= 1u << n; return m; }
+static int on(void) { return xt_on(); }
 
 /* extra shown on page 1 now: 1/2, 0 = stock block */
 int xed_shown(void) {
@@ -81,10 +84,10 @@ int xed_shown(void) {
         if (b != xed.anc || !(after(b) >> (xed.sel - 1) & 1)) xed.sel = 0;
         else return xed.sel;
     }
-    if (b == 0) for (int n = 0; n < 2; n++) { const u8 *x = xd(n); if (xok(x) && repl(x)) return n + 1; }
+    if (b == 0) for (int n = 0; n < 2; n++) if (xt_legacy_repl(n)) return n + 1;
     return 0;
 }
-static int row_extras(void) { for (int n = 0; n < 2; n++) if (xok(xd(n))) return 1; return 0; }
+static int row_extras(void) { return on(); }
 /* 1 = page 1 drawn here: an extra's page, or (12-27, owner: XT icon in the strip) the stock block's page when the strip
    holds extras. Only the plain stock path is taken over (0x205d4: memset, FUN_2133c, FUN_21300, FUN_214f4, tail);
    IR selected (no strip) and EQ model 4 (copy-buffer special case) stay stock. */
@@ -105,26 +108,33 @@ static void xed_leave(void) { xed.sel = 0; xed.land = 0; }
 static void row_fix(void) {
     volatile u16 *E = (volatile u16 *)ELEM;
     u8 it[14], ps[14]; int n = 0, rn = -1;
-    for (int k = 0; k < 2; k++) { const u8 *x = xd(k); if (xok(x) && repl(x)) { rn = k; break; } }
+    for (int k = 0; k < 2; k++) if (xt_legacy_repl(k)) { rn = k; break; }
     for (int p = 0; p < 12; p++) {
         int id = ORDER[p]; if (id > 11) continue;
         it[n] = (u8)(id == 0 && rn >= 0 ? 16 + rn : id); ps[n++] = (u8)p;
-        for (int k = 0; k < 2; k++) { const u8 *x = xd(k); if (xok(x) && x[2] == id && !repl(x)) { it[n] = (u8)(12 + k); ps[n++] = (u8)p; } }
+        for (int k = 0; k < 2; k++) if (xt_anchor(k) == id && !xt_legacy_repl(k)) { it[n] = (u8)(12 + k); ps[n++] = (u8)p; }
     }
     int cur = -1, b = G18[4], lab = 0;
     /* slots: the stock block-page tail renders only slots 0..63 (movs r0, #0x40 at 0x2068c; 64-entry dirty array), and
        after the strip bg (16) only 30, 31, 60..63 are never drawn by any block's page [EMULATED scan 12-27]. -> the first
-       extra in the strip: icon 30, label rect 31 + glyphs 60..62; a second one: icon 63 only (stock type label). */
+       extra in the strip: icon 30, label rect 31 + glyphs 60..62; the second: icon 63, label in 4 slots of 32..59 that
+       this page left empty (xed7: found per draw; none free -> its stock type label). */
+    int fr[5], nf = 0;
+    for (int k = 32; k < 60 && nf < 5; k++) if (E[6 * k] == 0xffff && E[6 * k + 2] == 0xffff) fr[nf++] = k;
     for (int k = 0; k < n; k++) {
         int x = n > 12 ? 3 + k * (794 - 56) / (n - 1) : 3 + 67 * k, t = it[k];
         if (t < 12 || t >= 16) {
             volatile u16 *e = E + 6 * (17 + ps[k]);
             if (e[1] == 388) e[0] = (u16)x;
-            if (t >= 16) { const u8 *xx = xd(t - 16); e[3] = XT_ROW_ICON(xx[0], !(xx[1] & 0x40)); if (!lab++) g_xt_label(31, 60, x, 446, 56, 26, t - 16, FONT_S, 447); }
+            if (t >= 16) { e[3] = XT_ROW_ICON(xt_type(t - 16), xt_lit(t - 16)); if (!lab++) g_xt_label(31, 60, x, 446, 56, 26, t - 16, FONT_S, 447); }
+            else if (t == 0 && xt_wahmem() && !(FW_LIVE_PTR[0] & 0x40) && e[3] != 0xffff) e[3]--;   /* xed7: WAH shown off (row icon on = off + 1) */
         } else {
-            const u8 *xx = xd(t - 12); volatile u16 *e = E + 6 * (lab ? 63 : 30);
-            e[0] = (u16)x; e[1] = 388; e[2] = 0; e[3] = XT_ROW_ICON(xx[0], !(xx[1] & 0x40)); e[4] = 0xffff; e[5] = 0xffff;
-            if (!lab++) g_xt_label(31, 60, x, 446, 56, 26, t - 12, FONT_S, 447);
+            int two = lab && nf == 5;                       /* second extra: icon + label in free slots (ascending = draw order) */
+            volatile u16 *e = E + 6 * (!lab ? 30 : two ? fr[0] : 63);
+            e[0] = (u16)x; e[1] = 388; e[2] = 0; e[3] = XT_ROW_ICON(xt_type(t - 12), xt_lit(t - 12)); e[4] = 0xffff; e[5] = 0xffff;
+            if (!lab) g_xt_label(31, 60, x, 446, 56, 26, t - 12, FONT_S, 447);
+            else if (two) g_xt_label3(fr[1], fr + 2, x, 446, 56, 26, t - 12, FONT_S, 447);
+            lab++;
         }
         if (xed.cur ? (t == 11 + xed.cur || t == 15 + xed.cur) : (t == b || (b == 0 && t >= 16))) cur = k;
     }
@@ -136,20 +146,26 @@ static void row_fix(void) {
 static void strip_sync(void) {
     volatile u16 *E = (volatile u16 *)ELEM;
     u32 h = 2166136261u;
-    for (int k = 16 * 6; k < 32 * 6; k++) h = (h ^ E[k]) * 16777619u;
-    for (int k = 60 * 6; k < 64 * 6; k++) h = (h ^ E[k]) * 16777619u;
+    for (int k = 16 * 6; k < 64 * 6; k++) h = (h ^ E[k]) * 16777619u;   /* xed7: XT2 label may use 32..59 */
     if (!row_extras()) h = 0;
     if (h != xed.rhash) { xed.rhash = h; xed.dirty = 2; }
     if (xed.dirty) {
         xed.dirty--;
-        for (int bb = 0; bb < 2; bb++) { for (int k = 16; k < 32; k++) PREV16(bb)[6 * k + 3] = 0xfffe; for (int k = 60; k < 64; k++) PREV16(bb)[6 * k + 3] = 0xfffe; }
+        for (int bb = 0; bb < 2; bb++) for (int k = 16; k < 64; k++) PREV16(bb)[6 * k + 3] = 0xfffe;
     }
 }
 void xed_build(void) {
     memset(ELEM, 0xff, 0x600);
     if (xed.cur) {
         const u8 *x = xd(xed.cur - 1);
-        FW_20A92(PDESC_T + DOFF[x[0]] + (x[1] & 0x3f) * 0x60u, x + 4, G18[3]);
+        if (xt_used(x)) FW_20A92(PDESC_T + DOFF[x[0]] + (x[1] & 0x3f) * 0x60u, x + 4, G18[3]);
+        else {                                                /* xed7: empty entry = two text lines (model 0 = no real page) */
+            volatile u16 *bg = (volatile u16 *)ELEM;           /* slot 0: black rect over the page area (type 3: w = y extent) */
+            bg[0] = 0; bg[1] = 0; bg[2] = 3; bg[3] = 0; bg[4] = 380; bg[5] = 800;
+            char t[12] = { 'X', 'T', (char)('1' + xed.cur - 1), ' ', 'E', 'M', 'P', 'T', 'Y', 0 };
+            FW_TEXT(250, 140, 400, t, 32);                    /* slots 32..40 (9 glyphs), 41..51 below: XT2 label keeps 52.. */
+            FW_TEXT(250, 210, 400, "TURN TO ADD", 41);
+        }
     } else FW_2133C(0x20003688u);
     FW_21300();
     FW_214F4(0x20003688u);
@@ -194,7 +210,7 @@ static void nav(void) {
         }
     }
     if (xed.sel && KEY_ARM(K_PUSH)) {                     /* push on an extra = its on/off (stock: at release) */
-        if (!KEY_DOWN(K_PUSH)) {
+        if (!KEY_DOWN(K_PUSH) && xt_used(xd(xed.sel - 1))) {
             u8 *x = ext_payload_edit(G18[0x36] & 3) + (xed.sel == 2 ? PL_X2 : PL_X1);
             x[1] ^= 0x40; xed.n_onoff++;
         }
@@ -216,10 +232,14 @@ void xed_keys(int post) {
     }
     nav();
     int s = xed_shown();
+    if (xed.pend) {                                       /* xed7: model walk in the MAIN LOOP (XIP code; the encoder IRQ only counts) */
+        int d = xed.pend > 0 ? 1 : -1, k = xed.pend > 0 ? xed.pend : -xed.pend; xed.pend = 0;
+        if (s && s - 1 == xed.pend_n) while (k--) if (xt_step(xed.pend_n, d)) { xed.n_model++; G18[3] = 0; }
+    }
     if (s && KEY_ARM(K_PG1)) {                            /* knob-2 click: param page 2 of the extra's model */
         KEY_ARM(K_PG1) = 0;
         const u8 *x = xd(s - 1); const u8 *D = DESC(BID[x[0]]);
-        if ((MXT(x[1])[0] & 0xf) > 4) { G18[3] = 1; xed.n_page++; }
+        if (xt_used(x) && (MXT(x[1])[0] & 0xf) > 4) { G18[3] = 1; xed.n_page++; }
     }
 }
 
@@ -233,15 +253,14 @@ u32 xed_enc(u32 a, u32 b, u32 c, u32 d) {
     if (!(ENC_EV(0) | ENC_EV(1) | ENC_EV(2) | ENC_EV(3) | ENC_EV(4))) return 0;
     u8 *pl = ext_payload_edit(G18[0x36] & 3), *x = pl + (n ? PL_X2 : PL_X1), old[24];
     memcpy(old, x, 24);
-    int id = BID[x[0]]; const u8 *D = DESC(id);
-    if (FW_91EC(0, &x[1], *(const u32 *)(D + 8) & 0xff, *(const u32 *)(D + 4) & 0xff)) {
-        if (xslot_model_count && (x[1] & 0x3f) >= xslot_model_count(x[0] - 1)) x[1] = old[1];   /* no clone for it */
-        else {
-            u32 stride = *(const u32 *)(D + 0x1c);
-            if (stride <= 20) FW_DEFCOPY(id, x[1] & 0xbf, x + 4, 0);
-            xed.n_model++;
-        }
+    {   /* xed7: big-knob turn = filtered model list (xt7.c xt_step), walked by xed_keys in the main loop: here only counted
+           (the walk is XIP code over up to ~70 models -> never in the audio IRQ) */
+        u8 ev = ENC_EV(0);
+        if (ev == 1 || ev == 2) { if (xed.pend_n != n) xed.pend = 0; xed.pend_n = (u8)n; if (xed.pend > -8 && xed.pend < 8) xed.pend += ev == 2 ? 1 : -1; }
+        ENC_EV(0) = 0;
     }
+    if (!xt_used(x)) { for (int k = 0; k < 5; k++) ENC_EV(k) = 0; return 0; }   /* empty: no params */
+    int id = BID[x[0]]; const u8 *D = DESC(id);
     if (x[0] >= 3 && !(x[1] & 0x3f)) x[1] |= 1;                       /* EFX/MOD model 0 = bypass: never (stock keeps >= 1) */
     {   /* FUN_9252 on the extra's bytes */
         static const u8 ORD[4] = { 1, 3, 4, 2 };

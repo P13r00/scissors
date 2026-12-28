@@ -24,7 +24,7 @@ static const char *const ACT[15] = { "NONE", "TAP", "CMP", "GATE", "EFX", "EQ", 
 static const char *const EXPT[7] = { "NONE", "WAH", "EFX", "AMP", "MOD", "DLY", "RVB" };
 static const u8 HIDE[] = { 0, 2, 3, 4, 5, 7, 8, 9, 10, 11, 64, 78 };
 
-static struct { u32 magic, hash; char name[20]; char bpm[4]; u8 scene, preset, pad[2]; u32 hh[2]; struct g_have have[2]; } hm;   /* hh/have: per framebuffer (core7d) */
+static struct { u32 magic, hash; char name[20]; char bpm[4]; u8 scene, preset, pad[2]; u32 hh[2]; struct g_have have[2]; u8 pop; } hm;   /* pop: xed7 stock sub-mode shown */   /* hh/have: per framebuffer (core7d) */
 
 static char up(char c) { return c >= 'a' && c <= 'z' ? (char)(c - 32) : c; }
 static void collect(void) {
@@ -115,6 +115,14 @@ void ui_home_prepare(int buf) {
     if (hdbg.magic != 0x48444247u) { memset(&hdbg, 0, sizeof hdbg); hdbg.magic = 0x48444247u; }
     hdbg.calls++;
     if (hm.magic != 0x484f4d45u) { memset(&hm, 0, sizeof hm); hm.magic = 0x484f4d45u; }
+    /* xed7 (owner 12-28): the stock knob-click menus (page-0 sub-mode G18[6]: 1 = knob-1 click, 2 = knob-2 click (BPM / tap),
+       3 = knob-3 click [STATIC FUN_240c]; FUN_23196 draws them instead of the name) were invisible under this page. While a
+       sub-mode is open the stock page is shown untouched (all stock slots repainted once); when it closes, home repaints. */
+    if (G18[6]) {
+        if (!hm.pop) { hm.pop = 1; for (int b = 0; b < 2; b++) for (int k = 0; k < 128; k++) PREV(b)[6 * k + 3] = 0xfffe; }
+        return;
+    }
+    if (hm.pop) { hm.pop = 0; for (int b = 0; b < 2; b++) { g_invalidate(&hm.have[b]); hm.hh[b] = 0; for (int k = 0; k < 128; k++) PREV(b)[6 * k + 3] = 0xfffe; } }
     collect();
     for (unsigned i = 0; i < sizeof HIDE; i++) { volatile u16 *e = ELEM + 6 * HIDE[i]; e[0] = e[1] = e[2] = e[3] = 0xffff; }
     for (int k = 32; k < 64; k++) { volatile u16 *e = ELEM + 6 * k; if (e[1] == 122 && e[2] == 4) e[0] = e[1] = e[2] = e[3] = 0xffff; }
@@ -140,6 +148,6 @@ void ui_home_prepare(int buf) {
 }
 /* after the stock render: no flip pending + sync flag -> stock copies FB buf -> 1-buf: the back now shows what the front does */
 void ui_home_after(int buf) {
-    if (hm.magic != 0x484f4d45u || G_FLIPCNT || G_SYNCF != 1) return;
+    if (hm.magic != 0x484f4d45u || hm.pop || G_FLIPCNT || G_SYNCF != 1) return;
     buf &= 1; hm.have[1 - buf] = hm.have[buf]; hm.hh[1 - buf] = hm.hh[buf];
 }

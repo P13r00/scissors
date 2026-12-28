@@ -1151,3 +1151,39 @@ like a normal block (turn = extra model, knobs = extra params), with an "EFX2"/"
   mg30tui cycle. Tests: fw_stomp_tests (tap toggles DLY only; hold: RVB off -> ON at 600 ms -> off at release, DLY untouched;
   already-on RVB stays on; next tap independent), fw_mg30ed_tests encoding, fw_ui_tests STOMP+ cycle.
 - Partial flashing: not possible (update protocol = full image only; raw sector writes are outside the verified DFU path).
+
+## 2026-12-28 xed7 (owner): one build = xed6 + XT1 WAH-memory slot + editors + home menus — IN PROGRESS
+Owner rules 12-28: XT1 = the WAH-memory slot (drive/mod only: allow-listed EFX/MOD; WAH off while used), XT2 = the spare
+slot (delay/reverb, own memory); both ALWAYS present as entries on page 9 + block page; model scrolling only offers what
+fits (memory + free CPU); an extra keeps its place when a block is moved; footswitch lists switch XT1 too; home-page
+knob-click menus visible again. Everything behind flag `xed` (except the home-menu fix, which is under ui/home).
+- **(1) XT1 independent position `[EMULATED]`** (xslot.c x3_desc, tools/fw_xpos_tests.py): flag xed on -> X1 EFX/MOD with an
+  allow-listed model runs in WAH's memory at ANY anchor (AMP, MOD, DLY, WAH); WAH skipped + its weight freed wherever XT1
+  is; EFX bit-exact vs the same descriptor in X2's own memory after a WAH that is off; MOD = same level (RMS 0.998/1.000),
+  not bit-exact: WAH memory engages 16 blocks earlier (block 154 vs 170) -> LFO phase. X1 EFX/MOD NOT in the list is
+  refused with xed on (own memory = the xed3 overload case). Flag off: step-2 rule unchanged (checked).
+- **(2) footswitch lists switch EFX/MOD extras** `[EMULATED]` (stomp.c xtype_ok, flag xed; was DLY/RVB only = M6
+  leftover); fw_stomp_tests new check. mg30ed stomp lists accept X1/X2 (bits 12/13); route lanes keep block ids only.
+- **(3) home knob-click menus `[STATIC]`/`[EMULATED]`**: FUN_240c knob clicks set the page-0 sub-mode G18[6] (13 -> 1,
+  4 -> 2 BPM/tap, 16 -> 3; knob-4 click: mode 1 = volume reset, mode 0 = toggles G18[0x3c]); FUN_23196 draws the menu
+  instead of the name. Hidden by ui_home (HIDE + direct paint) AND by ui.c (clears overlay slots 79..127 every frame,
+  BPM menu elements live there). Fix: while G18[6] != 0 ui.c/ui_home leave the stock page untouched (full repaint on
+  open and close). tools/fw_homemenu_tests.py: modes 1/2/3 == stock picture (0 px) with home and with ui only; home
+  picture back after close. Limitation: during the menu the chain row is the stock one (no XT icons).
+- **(4) editors `[EMULATED]`** (new tools/fwpatch/xt7.c shared rules, xed.c block page, xp9.c page 9; flag xed):
+  XT1 + XT2 always entries (empty: XT1 after WAH, XT2 after RVB; descriptor byte +3 bit2 XF_POS = anchor chosen, also
+  when empty). Big-knob turn on an entry = list NONE -> XT1: EFX then MOD models in WAH's allow-list | XT2: DLY then RVB;
+  skips models over the free CPU (room = budget - load with the entry empty; XT1 adds back the WAH weight). One
+  xslot_eval per step (block-page encoder = audio IRQ). New xslot exports: xslot_cost / xslot_wahmem_ok / xslot_wah_w.
+  Empty entry page = black rect (slot 0) + 'XTn EMPTY' / 'TURN TO ADD' (slots 32..51). Block-page strip: XT2 icon + label
+  in 5 slots of 32..59 the page left free (found per draw; ascending = draw order), else icon 63 without label. Page 9:
+  WAH icon OFF while XT1 holds a WAH-memory model; knob-2 replace removed (legacy replace payloads still displayed);
+  stock block move -> xp9_post (move9.c, after STOCK_KEY9): moved group = selected block + neighbours still glued on the
+  same side (AMP+IR pair), entries on it re-anchor on the nearest block before the group (they keep their place).
+  Tests: fw_xed7_tests.py (new), fw_xed_tests/fw_p9_tests adapted (X7 branches), all OK on xed7a.
+- Audio-IRQ safety: the block-page encoder (audio IRQ) only counts big-knob steps (xed.pend, clamp +-8); the model walk
+  (XIP, up to ~70 models, uncached flash on HW) runs in xed_keys (main loop). fw_xed7_tests checks it.
+- Build **xed7** = xed6 + (1)-(4), CRC 44A6DCE9, blob free 1016 B. Full regress: see history.
+- Known limits: during a stock knob-click menu the chain row is the stock one; WAH's own block page stays editable (inert
+  while XT1 holds its memory); mg30ed xslot's budget estimate does not know the xed7 rule (X1 EFX/MOD away from WAH
+  frees WAH's weight on the unit).

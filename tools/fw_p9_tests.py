@@ -58,6 +58,7 @@ ICON = lambda bid, on: struct.unpack('<H', e.r8(0x200024c0 + 2 * (0x5a + 2 * bid
 L0 = bytes(e.r8(live(), 0x8e)); O0 = bytes(e.r8(ORDER, 12)); G0 = e.r8(g18 + 0x18)[0]
 def reset():
     e.w8(live(), L0); e.w8(ORDER, O0); e.w8(live() + 94, O0); e.w8(PL + 8, [0] * 48); e.w8(g18 + 0x18, [G0]); e.w8(P9SEL, [0])
+X7 = 'xt_step' in S                            # xed7 (12-28): both XT entries always shown, no knob-2 replace
 def lanes_off():
     lv = bytearray(e.r8(live(), 0x8e)); lv[131] = lv[132] = lv[133] = lv[135] = 0; e.w8(live(), bytes(lv))
 
@@ -78,8 +79,20 @@ clean(); E1 = draw9()
 F1 = fbs(); check(E1 == Es and F1[0] == F0[0], 'flag off with extras set: stock elements + pixels (extras not shown) %s %s' % (E1 == Es, [F1[i] == F0[i] for i in (0, 1)]))
 flags(FEAT_EDIT | FEAT_XSLOT | FEAT_XED); e.w8(PL + 8, [0] * 48)
 clean(); E2 = draw9()
-check([x for k, x in enumerate(E2) if k > 1] == [x for k, x in enumerate(Es) if k > 1] and fbs()[0] == F0[0],
-      'flag on, nothing active: stock elements (+ black top rect) and identical pixels')
+if not X7:
+    check([x for k, x in enumerate(E2) if k > 1] == [x for k, x in enumerate(Es) if k > 1] and fbs()[0] == F0[0],
+          'flag on, nothing active: stock elements (+ black top rect) and identical pixels')
+else:
+    o_ = order(); it_ = []
+    for b in o_:
+        it_.append(b)
+        if b == 0: it_.append('X1')
+        if b == 8: it_.append('X2')
+    p_ = lambda k: (22 + (k % 7) * 108, 66 if k < 7 else 309)
+    lab_ = lambda r, n: E2[r][2] == 3 and [E2[r + 1 + i][3] for i in range(3)] == [ord(c) + 0x22a for c in 'XT%d' % n]
+    check(E2[32][:2] == p_(it_.index('X1')) and E2[32][3] == ICON(2, 0) and E2[33][:2] == p_(it_.index('X2')) and E2[33][3] == ICON(7, 0)
+          and lab_(50, 1) and lab_(54, 2), 'xed7, nothing set: empty XT1 after WAH (EFX icon off), empty XT2 after RVB (DLY icon off), labels XT1/XT2')
+    draw9(); SCR.fb_png(e, T._REPO + '/work/p9/ui/p9_xt7_empty.png')
 
 # ---- extras XT1 EFX @AMP, XT2 RVB @DLY: 14 items, 7 per row ----
 print('-- XT1 EFX after AMP, XT2 RVB after DLY')
@@ -119,26 +132,52 @@ for _ in range(12): key(9)
 check(xb(0)[2] == oa[0] and order() == oa, 'tilt LEFT clamps at the first block (%d)' % oa[0])
 set_x(0, 3, 2, 3); e.w8(P9SEL, [0]); e.w8(g18 + 0x18, [3])
 key(6); o2 = order()
-check(o2 != oa and xb(0)[2] == 3, 'tilt on a block (AMP): stock move (order %s -> %s), XT1 stays on AMP' % (oa, o2))
+if not X7: check(o2 != oa and xb(0)[2] == 3, 'tilt on a block (AMP): stock move (order %s -> %s), XT1 stays on AMP' % (oa, o2))
+else:
+    va = [b for b in oa if b <= 11]; vn = [b for b in o2 if b <= 11]; grp = {3}
+    for d in (-1, 1):                              # group = AMP + neighbours still glued on the same side (AMP + IR pair)
+        c = 3
+        while True:
+            i, j = va.index(c) + d, vn.index(c) + d
+            if not (0 <= i < len(va) and 0 <= j < len(vn)) or va[i] != vn[j] or va[i] in grp: break
+            grp.add(va[i]); c = va[i]
+    before = [b for b in va[:va.index(3)] if b not in grp]; want = before[-1] if before else [b for b in vn if b not in grp][0]
+    check(o2 != oa and xb(0)[2] == want and xb(0)[3] & 4, 'xed7 tilt on AMP: stock move (moved %s, order %s -> %s), XT1 keeps its place: anchor -> %d' % (sorted(grp), va, vn, want))
+    set_x(0, 3, 2, 6); e.w8(P9SEL, [0]); e.w8(g18 + 0x18, [3]); a6 = xb(0)[2]; key(9)
+    check(xb(0)[2] == 6, 'xed7: block move elsewhere (AMP back) leaves XT1 on MOD untouched')
 e.w8(ORDER, O0); e.w8(live() + 94, O0)
 
 # ---- replace WAH ----
-print('-- replace WAH (knob-2 click)')
-set_x(0, 3, 2, 0); set_x(1, 2, 1, 7); e.w8(g18 + 0x18, [0]); e.w8(P9SEL, [0]); enc(0, +1)
-check(sel() == (1, 0), 'XT1 after WAH selected')
-key(4); check(xb(0)[3] & 1 and sel() == (0, 0), 'knob-2 click: XT1 replaces WAH (XF_REPLACE), selection = WAH place')
-clean(); E = draw9(); wp = o.index(0)
-check(E[17 + wp][3] == ICON(2, 1) and E[32][0] == 0xffff and E[33][0] != 0xffff, 'WAH place shows the EFX icon, XT2 still its own entry')
-check(lab(50, 1) and E[50][0] == E[17 + wp][0], 'label XT1 under the WAH place')
-draw9(); SCR.fb_png(e, T._REPO + '/work/p9/ui/p9_replace.png')
-set_x(1, 2, 1, 0); e.w8(P9SEL, [2]); key(4)
-check(not xb(1)[3] & 1, 'second extra cannot replace WAH while XT1 does')
-e.w8(P9SEL, [0]); e.w8(g18 + 0x18, [0]); key(4)
-check(not xb(0)[3] & 1 and sel() == (1, 0), 'knob-2 click on the WAH place: XT1 back after WAH, stays selected')
-set_x(1, 2, 1, 7); e.w8(P9SEL, [1]); b0 = e.call(S['xslot_budget'] | 1); e.call(S['xslot_set_budget'] | 1, 1000)
-x0 = xb(0); key(4); check(xb(0) == x0, 'over the CPU budget: replace refused, descriptor unchanged')
-e.call(S['xslot_set_budget'] | 1, 1 << 20)
-e.w8(P9SEL, [1]); key(6); check(xb(0)[2] == o[o.index(0) + 1] and not xb(0)[3] & 1, 'tilt moves the extra off WAH, replace flag dropped')
+if not X7:
+    print('-- replace WAH (knob-2 click)')
+    set_x(0, 3, 2, 0); set_x(1, 2, 1, 7); e.w8(g18 + 0x18, [0]); e.w8(P9SEL, [0]); enc(0, +1)
+    check(sel() == (1, 0), 'XT1 after WAH selected')
+    key(4); check(xb(0)[3] & 1 and sel() == (0, 0), 'knob-2 click: XT1 replaces WAH (XF_REPLACE), selection = WAH place')
+    clean(); E = draw9(); wp = o.index(0)
+    check(E[17 + wp][3] == ICON(2, 1) and E[32][0] == 0xffff and E[33][0] != 0xffff, 'WAH place shows the EFX icon, XT2 still its own entry')
+    check(lab(50, 1) and E[50][0] == E[17 + wp][0], 'label XT1 under the WAH place')
+    draw9(); SCR.fb_png(e, T._REPO + '/work/p9/ui/p9_replace.png')
+    set_x(1, 2, 1, 0); e.w8(P9SEL, [2]); key(4)
+    check(not xb(1)[3] & 1, 'second extra cannot replace WAH while XT1 does')
+    e.w8(P9SEL, [0]); e.w8(g18 + 0x18, [0]); key(4)
+    check(not xb(0)[3] & 1 and sel() == (1, 0), 'knob-2 click on the WAH place: XT1 back after WAH, stays selected')
+    set_x(1, 2, 1, 7); e.w8(P9SEL, [1]); b0 = e.call(S['xslot_budget'] | 1); e.call(S['xslot_set_budget'] | 1, 1000)
+    x0 = xb(0); key(4); check(xb(0) == x0, 'over the CPU budget: replace refused, descriptor unchanged')
+    e.call(S['xslot_set_budget'] | 1, 1 << 20)
+    e.w8(P9SEL, [1]); key(6); check(xb(0)[2] == o[o.index(0) + 1] and not xb(0)[3] & 1, 'tilt moves the extra off WAH, replace flag dropped')
+else:
+    print('-- xed7: legacy replace payload shown in the WAH place; knob-2 click does nothing; WAH off while XT1 holds its memory')
+    set_x(0, 3, 2, 0, 1); set_x(1, 2, 1, 7); e.w8(g18 + 0x18, [0]); e.w8(P9SEL, [0])
+    clean(); E = draw9(); wp = o.index(0)
+    check(E[17 + wp][3] == ICON(2, 1) and E[32][0] == 0xffff and E[33][0] != 0xffff, 'legacy XT1 @WAH+replace: WAH place shows the EFX icon, XT2 its own entry')
+    x0 = xb(0); key(4); check(xb(0) == x0, 'knob-2 click: no change (replace toggle removed)')
+    lw = bytearray(e.r8(live(), 0x8e)); lw[0] &= ~0x40; e.w8(live(), bytes(lw))       # WAH on
+    set_x(0, 3, 2, 3); clean(); E = draw9(); check(E[17 + wp][3] == ICON(0, 0), 'XT1 EFX after AMP (WAH memory): WAH icon shown off although WAH is on')
+    e.w8(PL + 8, [0] * 24); clean(); E = draw9(); check(E[17 + wp][3] == ICON(0, 1), 'XT1 empty: WAH icon on again')
+    e.w8(live(), L0)
+    reset(); e.w8(P9SEL, [2]); e.w8(g18 + 0x18, [8]); key(9); oo = order()
+    check(xb(1)[0] == 0 and xb(1)[2] == oo[oo.index(8) - 1] and xb(1)[3] & 4, 'empty XT2 moved with tilt LEFT: anchor RVB -> %d, XF_POS set, still empty' % oo[oo.index(8) - 1])
+    reset()
 
 # ---- lanes ----
 print('-- lanes (knob-1 click, knob 1 / knob 2 turns)')
@@ -181,7 +220,7 @@ def diffbox(a, b):
     ys = [(i % 960) // 2 for i in range(0, len(a), 2) if a[i:i + 2] != b[i:i + 2]]
     return (len(xs), min(xs), max(xs), min(ys), max(ys)) if xs else 0
 if FB != FC or FC[0] != F0[0]: print('     diff', [diffbox(FB[i], FC[i]) for i in (0, 1)], [diffbox(FC[i], F0[i]) for i in (0, 1)])
-check(FB == FC and FC[0] == F0[0], 'after a full layout (lanes + extras + header), back to nothing active = clean stock pixels')
+check(FB == FC and (X7 or FC[0] == F0[0]), 'after a full layout (lanes + extras + header), back to nothing active = clean %s pixels' % ('redraw' if X7 else 'stock'))
 
 # ---- leave + flag off ----
 set_x(0, 3, 2, 3); e.w8(g18 + 0x18, [3]); e.w8(P9SEL, [1])
